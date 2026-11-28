@@ -1,0 +1,3057 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>scero — Enterprise Compliance & Operations OS</title>
+    <!-- Lucide Icons & SF Display Typography -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        :root {
+            --bg-body: #030712;
+            --mac-window-bg: rgba(15, 23, 42, 0.94);
+            --mac-sidebar-bg: rgba(30, 41, 59, 0.85);
+            --border-color: rgba(255, 255, 255, 0.12);
+            --border-active: #38bdf8;
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+            
+            --accent-blue: #0ea5e9;
+            --accent-blue-glow: rgba(14, 165, 233, 0.35);
+            --accent-green: #10b981;
+            --accent-purple: #c084fc;
+            --accent-orange: #f59e0b;
+            --accent-red: #ef4444;
+
+            --mac-blur: blur(36px) saturate(210%);
+            --mac-shadow: 0 30px 90px rgba(0, 0, 0, 0.7), 0 0 1px rgba(255, 255, 255, 0.2);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+        
+        body { 
+            background: radial-gradient(circle at 20% 20%, #0f172a 0%, #020617 100%);
+            height: 100vh; 
+            overflow: hidden; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center;
+            position: relative;
+            color: var(--text-primary);
+        }
+
+        .glow-orb {
+            position: absolute;
+            width: 750px;
+            height: 750px;
+            border-radius: 50%;
+            filter: blur(180px);
+            opacity: 0.18;
+            pointer-events: none;
+            z-index: 1;
+            animation: orbFloat 22s ease-in-out infinite alternate;
+        }
+
+        .orb-1 { background: #0284c7; top: -150px; left: -150px; }
+        .orb-2 { background: #059669; bottom: -200px; right: -150px; animation-delay: -8s; }
+
+        @keyframes orbFloat {
+            0% { transform: translate(0, 0) scale(1); }
+            100% { transform: translate(80px, 60px) scale(1.1); }
+        }
+
+        .op-status-bar {
+            position: absolute;
+            bottom: 24px;
+            left: 32px;
+            z-index: 210;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            background: rgba(15, 23, 42, 0.75);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            padding: 8px 18px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            color: #94a3b8;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+        }
+
+        .pulse-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #10b981;
+            box-shadow: 0 0 10px #10b981;
+            animation: pulse 1.8s infinite;
+        }
+
+        @keyframes pulse { 0% { opacity: 0.4; } 50% { opacity: 1; } 100% { opacity: 0.4; } }
+
+        .toast-container {
+            position: fixed;
+            top: 24px;
+            right: 24px;
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            pointer-events: none;
+        }
+
+        .toast-card {
+            background: rgba(15, 23, 42, 0.95);
+            border: 1px solid var(--border-color);
+            border-left: 4px solid var(--accent-blue);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+            backdrop-filter: blur(16px);
+            border-radius: 10px;
+            padding: 12px 18px;
+            color: #f8fafc;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 0.82rem;
+            animation: toastSlideIn 0.3s ease-out;
+            pointer-events: auto;
+            max-width: 380px;
+        }
+
+        @keyframes toastSlideIn {
+            from { transform: translateX(50px); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        /* 1. LOGIN SCREEN */
+        #login-screen {
+            position: absolute;
+            inset: 0;
+            background: rgba(2, 6, 23, 0.6);
+            backdrop-filter: blur(16px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 200;
+            transition: all 0.65s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        #login-screen.authenticated { opacity: 0; pointer-events: none; transform: scale(1.08); }
+
+        .brand-title {
+            font-size: 4.2rem;
+            font-weight: 800;
+            letter-spacing: -0.05em;
+            color: #ffffff;
+            margin-bottom: 2px;
+            background: linear-gradient(135deg, #ffffff 20%, #38bdf8 65%, #10b981 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 40px rgba(56, 189, 248, 0.35);
+        }
+
+        .brand-tagline {
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: #94a3b8;
+            margin-bottom: 36px;
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+        }
+
+        .login-card {
+            background: rgba(15, 23, 42, 0.75);
+            backdrop-filter: var(--mac-blur);
+            border: 1px solid var(--border-color);
+            padding: 38px 34px;
+            border-radius: 24px;
+            width: 390px;
+            box-shadow: 0 30px 70px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            position: relative;
+            z-index: 10;
+        }
+
+        .input-group label {
+            display: block;
+            font-size: 0.72rem;
+            color: #94a3b8;
+            margin-bottom: 6px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .input-group input, .input-group select, .input-group textarea {
+            width: 100%;
+            background: rgba(2, 6, 23, 0.6);
+            border: 1px solid var(--border-color);
+            padding: 10px 14px;
+            border-radius: 10px;
+            color: #ffffff;
+            font-size: 0.88rem;
+            outline: none;
+            transition: all 0.2s ease;
+        }
+
+        .input-group input:focus, .input-group select:focus, .input-group textarea:focus {
+            border-color: var(--accent-blue);
+            box-shadow: 0 0 0 3px var(--accent-blue-glow);
+        }
+
+        .login-btn {
+            margin-top: 6px;
+            width: 100%;
+            background: linear-gradient(135deg, #0284c7, #0369a1);
+            color: white;
+            border: none;
+            padding: 12px;
+            border-radius: 12px;
+            font-weight: 600;
+            font-size: 0.92rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 20px var(--accent-blue-glow);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .login-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 26px rgba(14, 165, 233, 0.6); }
+
+        .auditor-login-btn {
+            background: linear-gradient(135deg, #059669 0%, #0d9488 100%);
+            border: 1px solid rgba(52, 211, 153, 0.4);
+            color: #ffffff;
+            box-shadow: 0 4px 18px rgba(16, 185, 129, 0.35);
+            font-weight: 700;
+            letter-spacing: 0.02em;
+        }
+
+        /* 2. LAUNCHPAD CONTAINER */
+        .launchpad-container {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 40px 24px;
+            z-index: 100;
+            overflow-y: auto;
+            transition: all 0.4s ease;
+        }
+
+        .hidden { opacity: 0 !important; pointer-events: none !important; transform: scale(0.96) !important; display: none !important; }
+
+        .launchpad-header { 
+            text-align: center; 
+            margin-bottom: 30px; 
+            max-width: 800px;
+        }
+        .launchpad-title { font-size: 2.1rem; font-weight: 700; letter-spacing: -0.02em; color: #ffffff; }
+        .launchpad-subtitle { font-size: 0.92rem; color: #94a3b8; margin-top: 6px; }
+
+        .back-nav-corner {
+            position: absolute;
+            top: 36px;
+            left: 40px;
+            z-index: 120;
+        }
+
+        /* 5 PER ROW CENTERED APP GRID */
+        .apps-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 24px 34px;
+            max-width: 1040px;
+            width: 100%;
+            margin: 0 auto;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* 3 PER ROW SUB-APP GRID */
+        .sub-apps-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 28px 40px;
+            max-width: 840px;
+            width: 100%;
+            margin: 0 auto;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .app-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            position: relative;
+        }
+
+        .app-item:hover { transform: translateY(-7px) scale(1.04); }
+
+        .app-icon {
+            width: 78px;
+            height: 78px;
+            border-radius: 22px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #ffffff;
+            margin-bottom: 10px;
+            box-shadow: 0 14px 32px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            position: relative;
+            transition: box-shadow 0.3s ease;
+        }
+
+        .app-item:hover .app-icon {
+            box-shadow: 0 18px 40px rgba(56, 189, 248, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+        }
+
+        .app-label {
+            color: #f8fafc;
+            font-size: 0.82rem;
+            font-weight: 500;
+            text-align: center;
+            letter-spacing: -0.01em;
+            line-height: 1.25;
+            max-width: 130px;
+        }
+
+        .access-badge {
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            background: rgba(15, 23, 42, 0.9);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #38bdf8;
+            font-size: 0.58rem;
+            font-weight: 700;
+            padding: 2px 6px;
+            border-radius: 8px;
+            white-space: nowrap;
+        }
+
+        /* Color Themes */
+        .icon-pink { background: linear-gradient(135deg, #f43f5e, #e11d48); }
+        .icon-emerald { background: linear-gradient(135deg, #10b981, #059669); }
+        .icon-crimson { background: linear-gradient(135deg, #ef4444, #b91c1c); }
+        .icon-purple { background: linear-gradient(135deg, #8b5cf6, #7c3aed); }
+        .icon-sky { background: linear-gradient(135deg, #0ea5e9, #0284c7); }
+        .icon-amber { background: linear-gradient(135deg, #f59e0b, #d97706); }
+        .icon-teal { background: linear-gradient(135deg, #14b8a6, #0d9488); }
+        .icon-indigo { background: linear-gradient(135deg, #6366f1, #4338ca); }
+        .icon-cyan { background: linear-gradient(135deg, #06b6d4, #0891b2); }
+        .icon-blue { background: linear-gradient(135deg, #3b82f6, #1d4ed8); }
+        .icon-orange { background: linear-gradient(135deg, #f97316, #ea580c); }
+
+        /* WORKSPACE WINDOW */
+        #app-window {
+            position: absolute;
+            width: 96vw;
+            height: 93vh;
+            background: var(--mac-window-bg);
+            backdrop-filter: var(--mac-blur);
+            border-radius: 20px;
+            border: 1px solid var(--border-color);
+            box-shadow: var(--mac-shadow);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            z-index: 150;
+            transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+            opacity: 0;
+            pointer-events: none;
+            transform: scale(0.96);
+        }
+
+        #app-window.open { opacity: 1; pointer-events: auto; transform: scale(1); }
+
+        .window-header {
+            height: 52px;
+            padding: 0 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid var(--border-color);
+            background: rgba(15, 23, 42, 0.6);
+        }
+
+        .traffic-lights { display: flex; gap: 8px; }
+        .light { width: 12px; height: 12px; border-radius: 50%; cursor: pointer; }
+        .light-close { background: #ef4444; }
+        .light-min { background: #f59e0b; }
+        .light-max { background: #10b981; }
+
+        .home-btn {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.8rem;
+            font-weight: 500;
+            color: #38bdf8;
+            background: rgba(56, 189, 248, 0.12);
+            padding: 6px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            border: 1px solid rgba(56, 189, 248, 0.25);
+            transition: all 0.2s ease;
+        }
+
+        .home-btn:hover { background: rgba(56, 189, 248, 0.22); }
+
+        .window-body { flex: 1; display: flex; overflow: hidden; }
+
+        .sub-app-sidebar {
+            width: 275px;
+            background: var(--mac-sidebar-bg);
+            border-right: 1px solid var(--border-color);
+            padding: 16px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            overflow-y: auto;
+        }
+
+        .sub-app-title {
+            font-size: 0.68rem;
+            font-weight: 700;
+            color: #64748b;
+            text-transform: uppercase;
+            padding: 8px 12px;
+            letter-spacing: 0.05em;
+        }
+
+        .sub-app-item {
+            padding: 9px 12px;
+            border-radius: 10px;
+            font-size: 0.83rem;
+            font-weight: 500;
+            color: var(--text-secondary);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .sub-app-item i { width: 16px; height: 16px; color: #64748b; }
+        .sub-app-item:hover { background: rgba(255, 255, 255, 0.05); color: #f8fafc; }
+        .sub-app-item.active { background: #0284c7; color: #ffffff; box-shadow: 0 4px 12px rgba(2, 132, 199, 0.4); }
+        .sub-app-item.active i { color: #ffffff; }
+
+        .workspace-stage { flex: 1; background: rgba(2, 6, 23, 0.45); display: flex; flex-direction: column; overflow-y: auto; padding: 28px; }
+
+        .sub-view { display: none; }
+        .sub-view.active { display: block; animation: macFade 0.3s ease; }
+
+        @keyframes macFade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* PIPELINE SHARED LAYOUT */
+        .pipeline-layout { display: flex; gap: 24px; height: 100%; align-items: flex-start; }
+        .pipeline-drawer {
+            width: 310px;
+            background: rgba(17, 24, 39, 0.7);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            backdrop-filter: blur(16px);
+        }
+
+        .drawer-header { padding: 18px 20px; border-bottom: 1px solid var(--border-color); background: rgba(255, 255, 255, 0.02); }
+        .drawer-header h2 { font-size: 0.95rem; font-weight: 600; color: var(--text-primary); }
+        .drawer-header p { font-size: 0.72rem; color: var(--text-muted); margin-top: 2px; }
+
+        .pipeline-steps-list { list-style: none; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+
+        .step-node {
+            padding: 10px 12px;
+            border-radius: 10px;
+            cursor: pointer;
+            border: 1px solid transparent;
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            transition: all 0.2s ease;
+        }
+
+        .step-node:hover { background: rgba(255, 255, 255, 0.04); }
+        .step-node.active { background: rgba(31, 41, 55, 0.85); border-color: var(--border-active); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3); }
+
+        .step-badge {
+            font-size: 0.65rem;
+            font-weight: 700;
+            padding: 2px 6px;
+            border-radius: 4px;
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text-muted);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .step-node.active .step-badge { background: var(--accent-blue-glow); color: #38bdf8; border-color: rgba(56, 189, 248, 0.4); }
+
+        .step-info h4 { font-size: 0.8rem; font-weight: 500; color: var(--text-primary); }
+        .step-info p { font-size: 0.7rem; color: var(--text-muted); margin-top: 2px; }
+
+        .glass-card {
+            flex: 1;
+            background: rgba(17, 24, 39, 0.7);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 26px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+            backdrop-filter: blur(16px);
+        }
+
+        .glass-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 22px;
+            padding-bottom: 14px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .glass-title h2 { font-size: 1.22rem; font-weight: 600; letter-spacing: -0.02em; color: var(--text-primary); }
+        .glass-title p { font-size: 0.8rem; color: var(--text-secondary); margin-top: 4px; }
+
+        .form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+        .form-full { grid-column: span 2; }
+
+        .input-wrapper { position: relative; display: flex; align-items: center; }
+        .input-wrapper i { position: absolute; left: 14px; color: var(--text-muted); width: 16px; height: 16px; }
+        .input-wrapper input, .input-wrapper select {
+            width: 100%;
+            background: rgba(3, 7, 18, 0.6);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 9px 14px 9px 40px;
+            color: var(--text-primary);
+            font-size: 0.86rem;
+            outline: none;
+            transition: all 0.2s ease;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #0284c7, #0369a1);
+            color: white;
+            border: none;
+            padding: 9px 16px;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 0.84rem;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 4px 14px rgba(2, 132, 199, 0.35);
+            transition: all 0.2s ease;
+        }
+
+        .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(2, 132, 199, 0.5); }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            padding: 8px 14px;
+            border-radius: 8px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s ease;
+        }
+
+        .btn-doc {
+            background: rgba(56, 189, 248, 0.12);
+            border: 1px solid rgba(56, 189, 248, 0.3);
+            color: #38bdf8;
+            padding: 7px 12px;
+            border-radius: 8px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s ease;
+        }
+
+        .panel-stage { display: none; }
+        .panel-stage.active { display: block; animation: fadeIn 0.25s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+        .status-pill {
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 0.72rem;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .status-pill.success { background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); }
+        .status-pill.warning { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3); }
+        .status-pill.info { background: var(--accent-blue-glow); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3); }
+        .status-pill.danger { background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3); }
+
+        .mac-table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 0.85rem; }
+        .mac-table th { text-align: left; padding: 11px 13px; border-bottom: 1px solid var(--border-color); color: #64748b; font-weight: 600; }
+        .mac-table td { padding: 12px 13px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); color: #f8fafc; vertical-align: middle; }
+
+        .badge-pill { padding: 3px 8px; border-radius: 12px; font-size: 0.7rem; font-weight: 600; display: inline-block; }
+        .badge-green { background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); }
+        .badge-orange { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3); }
+        .badge-blue { background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3); }
+        .badge-red { background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3); }
+
+        .policy-card {
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 16px;
+        }
+
+        .policy-card-header {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            gap: 16px;
+        }
+
+        .control-tag {
+            background: rgba(56, 189, 248, 0.12);
+            color: #38bdf8;
+            border: 1px solid rgba(56, 189, 248, 0.3);
+            font-size: 0.7rem;
+            font-weight: 700;
+            padding: 2px 7px;
+            border-radius: 6px;
+            margin-left: 6px;
+            display: inline-block;
+        }
+
+        /* FRAMEWORK BADGE TAGS */
+        .framework-tag-group { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+        .framework-badge { font-size: 0.62rem; font-weight: 700; padding: 2px 6px; border-radius: 4px; display: inline-flex; align-items: center; }
+        .fw-soc2 { background: rgba(192, 132, 252, 0.15); color: #c084fc; border: 1px solid rgba(192, 132, 252, 0.35); }
+        .fw-iso { background: rgba(52, 211, 153, 0.15); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.35); }
+        .fw-nist { background: rgba(251, 191, 36, 0.15); color: #fbbf24; border: 1px solid rgba(251, 191, 36, 0.35); }
+
+        /* iOS Toggle Switch */
+        .ios-switch { position: relative; display: inline-block; width: 44px; height: 24px; }
+        .ios-switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; inset: 0; background-color: rgba(255, 255, 255, 0.15); transition: .3s; border-radius: 24px; }
+        .slider:before { position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px; background-color: white; transition: .3s; border-radius: 50%; }
+        input:checked + .slider { background-color: #10b981; }
+        input:checked + .slider:before { transform: translateX(20px); }
+
+        .metric-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+        .metric-card { background: rgba(15, 23, 42, 0.6); border: 1px solid var(--border-color); border-radius: 12px; padding: 16px; }
+        .metric-card .val { font-size: 1.45rem; font-weight: 700; color: #f8fafc; margin-top: 4px; }
+        .metric-card .lbl { font-size: 0.72rem; color: #94a3b8; font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; }
+
+        .org-chart-wrapper {
+            padding: 20px 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 24px;
+            overflow-x: auto;
+        }
+
+        .org-node {
+            background: rgba(30, 41, 59, 0.8);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 14px 20px;
+            min-width: 220px;
+            text-align: center;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+        }
+
+        .org-node.ceo { border-color: #38bdf8; background: rgba(14, 165, 233, 0.15); }
+        .org-connector { width: 2px; height: 20px; background: rgba(255, 255, 255, 0.2); }
+        .org-children { display: flex; gap: 20px; }
+
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(2, 6, 23, 0.8);
+            backdrop-filter: blur(16px);
+            z-index: 300;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.3s ease;
+        }
+        .modal-overlay.open { opacity: 1; pointer-events: auto; }
+
+        .config-modal, .doc-modal {
+            background: rgba(15, 23, 42, 0.96);
+            border: 1px solid var(--border-color);
+            border-radius: 20px;
+            width: 920px;
+            max-height: 88vh;
+            display: flex;
+            flex-direction: column;
+            box-shadow: var(--mac-shadow);
+            overflow: hidden;
+        }
+        .config-body, .doc-body { padding: 26px; overflow-y: auto; flex: 1; }
+        .doc-sheet { background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 12px; padding: 32px; }
+        .doc-meta-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; padding: 16px; background: rgba(2, 6, 23, 0.6); border: 1px solid var(--border-color); border-radius: 10px; margin: 20px 0 24px 0; font-size: 0.78rem; }
+        .doc-meta-item .lbl { color: #64748b; font-weight: 600; text-transform: uppercase; font-size: 0.68rem; margin-bottom: 4px; }
+        .doc-meta-item .val { color: #f8fafc; font-weight: 500; }
+        .doc-clause-title { color: #38bdf8; font-size: 1.05rem; font-weight: 700; margin: 24px 0 10px 0; display: flex; align-items: center; gap: 8px; }
+        
+        .clause-box {
+            background: rgba(2, 6, 23, 0.5);
+            border: 1px solid var(--border-color);
+            border-left: 3px solid #0284c7;
+            padding: 14px 18px;
+            border-radius: 0 8px 8px 0;
+            margin-bottom: 14px;
+            transition: all 0.2s ease;
+        }
+        .clause-box.disabled-clause {
+            opacity: 0.55;
+            border-left-color: #ef4444;
+            background: rgba(239, 68, 68, 0.05);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="glow-orb orb-1"></div>
+    <div class="glow-orb orb-2"></div>
+
+    <div class="toast-container" id="toast-container"></div>
+
+    <!-- Live Status Ticker -->
+    <div class="op-status-bar">
+        <div class="pulse-dot"></div>
+        <span>scero Operations Engine: <strong id="live-compliance-summary">Loading Controls...</strong></span>
+    </div>
+
+    <!-- 1. LOGIN SCREEN -->
+    <div id="login-screen">
+        <h1 class="brand-title">scero</h1>
+        <p class="brand-tagline">Enterprise Compliance & Operations OS</p>
+
+        <div class="login-card">
+            <div class="input-group">
+                <label>Corporate SSO Identifier</label>
+                <input type="text" id="username-field" value="admin@scero.com">
+            </div>
+            <div class="input-group">
+                <label>Security Password / MFA Token</label>
+                <input type="password" id="pass-field" value="••••••••" onkeydown="if(event.key==='Enter') loginAs('admin')">
+            </div>
+            <button class="login-btn" onclick="loginAs('admin')">
+                <i data-lucide="log-in" style="width: 16px;"></i> Sign in as Internal Team
+            </button>
+            <div style="text-align: center; font-size: 0.75rem; color: #64748b; margin: 4px 0;">OR AUDIT VERIFICATION ACCESS</div>
+            <button class="login-btn auditor-login-btn" onclick="loginAs('auditor')">
+                <i data-lucide="shield-check" style="width: 17px;"></i> Auditor Portal Login
+            </button>
+        </div>
+    </div>
+
+    <!-- 2. MAIN LAUNCHPAD (ALL 17 APPS, 5 IN A ROW) -->
+    <div id="launchpad-screen" class="launchpad-container hidden">
+        <div class="launchpad-header">
+            <div class="launchpad-title">scero Operational Suite</div>
+            <div class="launchpad-subtitle">Unified Real-Time SOC 2 Type II, ISO 27001:2022 & NIST GRC Workflows</div>
+        </div>
+
+        <div class="apps-grid">
+            <!-- Row 1 -->
+            <div class="app-item" onclick="openSubLaunchpad('hr-launchpad-screen')">
+                <div class="app-icon icon-pink"><span class="access-badge">HR & ORG</span><i data-lucide="users" style="width: 36px; height: 36px;"></i></div>
+                <div class="app-label">HR Suite</div>
+            </div>
+            <div class="app-item" onclick="openSubLaunchpad('trainings-launchpad-screen')">
+                <div class="app-icon icon-orange"><span class="access-badge">LMS & AUDIT</span><i data-lucide="graduation-cap" style="width: 36px; height: 36px;"></i></div>
+                <div class="app-label">Employee Trainings</div>
+            </div>
+            <div class="app-item" onclick="openSubLaunchpad('access-launchpad-screen')">
+                <div class="app-icon icon-purple"><span class="access-badge">IAM & PIM</span><i data-lucide="key-round" style="width: 36px; height: 36px;"></i></div>
+                <div class="app-label">Access Management</div>
+            </div>
+            <div class="app-item" onclick="openSubLaunchpad('vendor-launchpad-screen')">
+                <div class="app-icon icon-teal"><span class="access-badge">VRM / SEC</span><i data-lucide="building-2" style="width: 36px; height: 36px;"></i></div>
+                <div class="app-label">Vendor Management</div>
+            </div>
+            <div class="app-item" onclick="openSubLaunchpad('backups-launchpad-screen')">
+                <div class="app-icon icon-cyan"><span class="access-badge">DR / BCP</span><i data-lucide="hard-drive" style="width: 36px; height: 36px;"></i></div>
+                <div class="app-label">Backups</div>
+            </div>
+
+            <!-- Row 2 -->
+            <div class="app-item" onclick="openSubLaunchpad('baseline-launchpad-screen')">
+                <div class="app-icon icon-blue"><span class="access-badge">CIS HARDENING</span><i data-lucide="sliders" style="width: 36px; height: 36px;"></i></div>
+                <div class="app-label">Baseline Configurations</div>
+            </div>
+            <div class="app-item" onclick="openModule('Compliance Control Calendar', 'calendar-subapps', 'calendar-view')">
+                <div class="app-icon icon-purple"><span class="access-badge">SCHEDULE</span><i data-lucide="calendar-clock" style="width: 36px; height: 36px;"></i></div>
+                <div class="app-label">Compliance Calendar</div>
+            </div>
+            <div class="app-item" onclick="openSubLaunchpad('privacy-launchpad-screen')">
+                <div class="app-icon icon-emerald"><span class="access-badge">GDPR / CCPA</span><i data-lucide="lock" style="width: 36px; height: 36px;"></i></div>
+                <div class="app-label">Privacy Requirements</div>
+            </div>
+            <div class="app-item" onclick="openSubLaunchpad('customer-launchpad-screen')">
+                <div class="app-icon icon-amber"><span class="access-badge">LIFECYCLE</span><i data-lucide="briefcase" style="width: 36px; height: 36px;"></i></div>
+                <div class="app-label">Customer Management</div>
+            </div>
+            <div class="app-item" onclick="openSubLaunchpad('risk-launchpad-screen')">
+                <div class="app-icon icon-indigo"><span class="access-badge">GRC MATRIX</span><i data-lucide="git-merge" style="width: 36px; height: 36px;"></i></div>
+                <div class="app-label">Risk & Controls</div>
+            </div>
+
+            <!-- Row 3 -->
+            <div class="app-item" onclick="openGenericModuleWithCompliance('Asset Register', 'asset')">
+                <div class="app-icon icon-emerald"><span class="access-badge">HARDWARE</span><i data-lucide="laptop" style="width: 36px; height: 36px;"></i></div>
+                <div class="app-label">Asset Register</div>
+            </div>
+            <div class="app-item" onclick="openGenericModuleWithCompliance('MDM Device Control', 'mdm')">
+                <div class="app-icon icon-amber"><span class="access-badge">JAMF / INTUNE</span><i data-lucide="smartphone" style="width: 36px; height: 36px;"></i></div>
+                <div class="app-label">MDM Device Control</div>
+            </div>
+            <div class="app-item" onclick="openGenericModuleWithCompliance('Vulnerability Management', 'vuln')">
+                <div class="app-icon icon-crimson"><span class="access-badge">SECOPS</span><i data-lucide="shield-alert" style="width: 36px; height: 36px;"></i></div>
+                <div class="app-label">Vulnerability Scans</div>
+            </div>
+            <div class="app-item" onclick="openGenericModuleWithCompliance('SIEM & Audit Logging', 'logs')">
+                <div class="app-icon icon-sky"><span class="access-badge">RETENTION</span><i data-lucide="activity" style="width: 36px; height: 36px;"></i></div>
+                <div class="app-label">SIEM & Logs</div>
+            </div>
+            <div class="app-item" onclick="openGenericModuleWithCompliance('ServiceNow ITSM', 'snow')">
+                <div class="app-icon icon-blue"><span class="access-badge">TICKETS</span><i data-lucide="workflow" style="width: 36px; height: 36px;"></i></div>
+                <div class="app-label">ServiceNow ITSM</div>
+            </div>
+
+            <!-- Row 4 -->
+            <div class="app-item" onclick="openModule('Enterprise Policy Library', 'central-policy-subapps', 'central-policy-view')">
+                <div class="app-icon icon-pink"><span class="access-badge">GOVERNANCE</span><i data-lucide="book-marked" style="width: 36px; height: 36px;"></i></div>
+                <div class="app-label">Policies Library</div>
+            </div>
+            <div class="app-item" onclick="openModule('Unified Compliance Audit Hub', 'unified-audit-subapps', 'unified-audit-view')">
+                <div class="app-icon icon-sky"><span class="access-badge">SOC 2 / ISO</span><i data-lucide="shield-check" style="width: 36px; height: 36px;"></i></div>
+                <div class="app-label">Compliance Hub</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3A. HR SUB-APPS LAUNCHPAD -->
+    <div id="hr-launchpad-screen" class="launchpad-container hidden">
+        <div class="back-nav-corner">
+            <div class="home-btn" onclick="backToMainLaunchpad()"><i data-lucide="arrow-left" style="width: 14px;"></i> Back to Launchpad</div>
+        </div>
+        <div class="launchpad-header">
+            <div class="launchpad-title">HR Management Workspace</div>
+            <div class="launchpad-subtitle">People operations, automated controls, and compliance enforcement</div>
+        </div>
+        <div class="sub-apps-grid">
+            <div class="app-item" onclick="openSubAppDirect('HR Management Workspace', 'hr-subapps', 'hr-registry-view')">
+                <div class="app-icon icon-pink"><i data-lucide="contact" style="width: 36px;"></i></div>
+                <div class="app-label">Employee Registry</div>
+            </div>
+            <div class="app-item" onclick="openSubAppDirect('HR Management Workspace', 'hr-subapps', 'hr-orgchart-view')">
+                <div class="app-icon icon-amber"><i data-lucide="network" style="width: 36px;"></i></div>
+                <div class="app-label">Organization Chart</div>
+            </div>
+            <div class="app-item" onclick="openSubAppDirect('HR Management Workspace', 'hr-subapps', 'hr-onboarding-view')">
+                <div class="app-icon icon-emerald"><i data-lucide="user-plus" style="width: 36px;"></i></div>
+                <div class="app-label">Onboarding Workflow</div>
+            </div>
+            <div class="app-item" onclick="openSubAppDirect('HR Management Workspace', 'hr-subapps', 'hr-rolechange-view')">
+                <div class="app-icon icon-blue"><i data-lucide="user-cog" style="width: 36px;"></i></div>
+                <div class="app-label">Role Change Request</div>
+            </div>
+            <div class="app-item" onclick="openSubAppDirect('HR Management Workspace', 'hr-subapps', 'hr-disciplinary-view')">
+                <div class="app-icon icon-orange"><i data-lucide="alert-octagon" style="width: 36px;"></i></div>
+                <div class="app-label">Disciplinary Records</div>
+            </div>
+            <div class="app-item" onclick="openSubAppDirect('HR Management Workspace', 'hr-subapps', 'hr-offboarding-view')">
+                <div class="app-icon icon-crimson"><i data-lucide="user-minus" style="width: 36px;"></i></div>
+                <div class="app-label">Offboarding Workflow</div>
+            </div>
+            <div class="app-item" onclick="openSubAppDirect('HR Management Workspace', 'hr-subapps', 'hr-policy-view')">
+                <div class="app-icon icon-purple"><i data-lucide="book-open" style="width: 36px;"></i></div>
+                <div class="app-label">HR Policy Hub</div>
+            </div>
+            <div class="app-item" onclick="openSubAppDirect('HR Management Workspace', 'hr-subapps', 'hr-compliance-view')">
+                <div class="app-icon icon-sky"><i data-lucide="shield-check" style="width: 36px;"></i></div>
+                <div class="app-label">HR Compliance Audit</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3B. EMPLOYEE TRAININGS SUB-APPS LAUNCHPAD -->
+    <div id="trainings-launchpad-screen" class="launchpad-container hidden">
+        <div class="back-nav-corner">
+            <div class="home-btn" onclick="backToMainLaunchpad()"><i data-lucide="arrow-left" style="width: 14px;"></i> Back to Launchpad</div>
+        </div>
+        <div class="launchpad-header">
+            <div class="launchpad-title">Employee Training Management</div>
+            <div class="launchpad-subtitle">Mandatory awareness, role-based curriculums, and hire-date compliance tracking</div>
+        </div>
+        <div class="sub-apps-grid">
+            <div class="app-item" onclick="openSubAppDirect('Employee Training Management', 'training-subapps', 'trainings-mandatory-view')">
+                <div class="app-icon icon-crimson"><i data-lucide="shield-alert" style="width: 36px;"></i></div>
+                <div class="app-label">Mandatory Trainings</div>
+            </div>
+            <div class="app-item" onclick="openSubAppDirect('Employee Training Management', 'training-subapps', 'trainings-role-view')">
+                <div class="app-icon icon-blue"><i data-lucide="briefcase" style="width: 36px;"></i></div>
+                <div class="app-label">Role-Based Trainings</div>
+            </div>
+            <div class="app-item" onclick="openSubAppDirect('Employee Training Management', 'training-subapps', 'trainings-policy-view')">
+                <div class="app-icon icon-teal"><i data-lucide="file-check" style="width: 36px;"></i></div>
+                <div class="app-label">Policy Trainings</div>
+            </div>
+            <div class="app-item" onclick="openSubAppDirect('Employee Training Management', 'training-subapps', 'trainings-policy-doc-view')">
+                <div class="app-icon icon-purple"><i data-lucide="book-open" style="width: 36px;"></i></div>
+                <div class="app-label">Training Policy Doc</div>
+            </div>
+            <div class="app-item" onclick="openSubAppDirect('Employee Training Management', 'training-subapps', 'trainings-compliance-view')">
+                <div class="app-icon icon-sky"><i data-lucide="clipboard-check" style="width: 36px;"></i></div>
+                <div class="app-label">Training Compliance Matrix</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3C. ACCESS MANAGEMENT SUB-APPS LAUNCHPAD -->
+    <div id="access-launchpad-screen" class="launchpad-container hidden">
+        <div class="back-nav-corner">
+            <div class="home-btn" onclick="backToMainLaunchpad()"><i data-lucide="arrow-left" style="width: 14px;"></i> Back to Launchpad</div>
+        </div>
+        <div class="launchpad-header">
+            <div class="launchpad-title">Identity & Access Management (IAM)</div>
+            <div class="launchpad-subtitle">Role-based provisioning, quarterly access reviews, and privileged identity controls</div>
+        </div>
+        <div class="sub-apps-grid">
+            <div class="app-item" onclick="openSubAppDirect('Identity & Access Management', 'access-subapps', 'access-request-view')">
+                <div class="app-icon icon-emerald"><i data-lucide="user-check" style="width: 36px;"></i></div>
+                <div class="app-label">Access Request</div>
+            </div>
+            <div class="app-item" onclick="openSubAppDirect('Identity & Access Management', 'access-subapps', 'access-uar-view')">
+                <div class="app-icon icon-purple"><i data-lucide="refresh-cw" style="width: 36px;"></i></div>
+                <div class="app-label">User Access Reviews (UAR)</div>
+            </div>
+            <div class="app-item" onclick="openSubAppDirect('Identity & Access Management', 'access-subapps', 'access-pim-view')">
+                <div class="app-icon icon-amber"><i data-lucide="shield-alert" style="width: 36px;"></i></div>
+                <div class="app-label">High Privileged Users (PIM)</div>
+            </div>
+            <div class="app-item" onclick="openSubAppDirect('Identity & Access Management', 'access-subapps', 'access-logs-view')">
+                <div class="app-icon icon-cyan"><i data-lucide="list" style="width: 36px;"></i></div>
+                <div class="app-label">Access Logs</div>
+            </div>
+            <div class="app-item" onclick="openSubAppDirect('Identity & Access Management', 'access-subapps', 'access-removal-view')">
+                <div class="app-icon icon-crimson"><i data-lucide="user-x" style="width: 36px;"></i></div>
+                <div class="app-label">Access Removal Request</div>
+            </div>
+            <div class="app-item" onclick="openSubAppDirect('Identity & Access Management', 'access-subapps', 'access-policy-view')">
+                <div class="app-icon icon-pink"><i data-lucide="book-open" style="width: 36px;"></i></div>
+                <div class="app-label">Access Policy</div>
+            </div>
+            <div class="app-item" onclick="openSubAppDirect('Identity & Access Management', 'access-subapps', 'access-compliance-view')">
+                <div class="app-icon icon-sky"><i data-lucide="shield-check" style="width: 36px;"></i></div>
+                <div class="app-label">Access Compliance</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3D. BACKUPS SUB-APPS LAUNCHPAD -->
+    <div id="backups-launchpad-screen" class="launchpad-container hidden">
+        <div class="back-nav-corner">
+            <div class="home-btn" onclick="backToMainLaunchpad()"><i data-lucide="arrow-left" style="width: 14px;"></i> Back to Launchpad</div>
+        </div>
+        <div class="launchpad-header">
+            <div class="launchpad-title">Enterprise Backups & Disaster Recovery</div>
+            <div class="launchpad-subtitle">Automated immutable snapshots, restore logs, and business continuity policies</div>
+        </div>
+        <div class="sub-apps-grid">
+            <div class="app-item" onclick="openSubAppDirect('Enterprise Backups & DR', 'backups-subapps', 'backups-config-view')">
+                <div class="app-icon icon-cyan"><i data-lucide="settings-2" style="width: 36px;"></i></div>
+                <div class="app-label">Backup Configurations</div>
+            </div>
+            <div class="app-item" onclick="openSubAppDirect('Enterprise Backups & DR', 'backups-subapps', 'backups-logs-view')">
+                <div class="app-icon icon-blue"><i data-lucide="terminal" style="width: 36px;"></i></div>
+                <div class="app-label">Backup Logs & Drills</div>
+            </div>
+            <div class="app-item" onclick="openSubAppDirect('Enterprise Backups & DR', 'backups-subapps', 'backups-policy-view')">
+                <div class="app-icon icon-purple"><i data-lucide="book-open" style="width: 36px;"></i></div>
+                <div class="app-label">Backup Policy</div>
+            </div>
+            <div class="app-item" onclick="openSubAppDirect('Enterprise Backups & DR', 'backups-subapps', 'backups-compliance-view')">
+                <div class="app-icon icon-sky"><i data-lucide="shield-check" style="width: 36px;"></i></div>
+                <div class="app-label">Backup Compliance</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3E. BASELINE CONFIGURATIONS SUB-APPS LAUNCHPAD -->
+    <div id="baseline-launchpad-screen" class="launchpad-container hidden">
+        <div class="back-nav-corner">
+            <div class="home-btn" onclick="backToMainLaunchpad()"><i data-lucide="arrow-left" style="width: 14px;"></i> Back to Launchpad</div>
+        </div>
+        <div class="launchpad-header">
+            <div class="launchpad-title">Baseline Hardening & CIS Configurations</div>
+            <div class="launchpad-subtitle">Standardized hardening for endpoints, container images, and cloud IaC</div>
+        </div>
+        <div class="sub-apps-grid">
+            <div class="app-item" onclick="openSubAppDirect('Baseline Configurations', 'baseline-subapps', 'baseline-devices-view')">
+                <div class="app-icon icon-blue"><i data-lucide="laptop" style="width: 36px;"></i></div>
+                <div class="app-label">Devices Baseline</div>
+            </div>
+            <div class="app-item" onclick="openSubAppDirect('Baseline Configurations', 'baseline-subapps', 'baseline-software-view')">
+                <div class="app-icon icon-emerald"><i data-lucide="box" style="width: 36px;"></i></div>
+                <div class="app-label">Software Baseline</div>
+            </div>
+            <div class="app-item" onclick="openSubAppDirect('Baseline Configurations', 'baseline-subapps', 'baseline-cloud-view')">
+                <div class="app-icon icon-cyan"><i data-lucide="cloud" style="width: 36px;"></i></div>
+                <div class="app-label">Cloud Baseline</div>
+            </div>
+            <div class="app-item" onclick="openSubAppDirect('Baseline Configurations', 'baseline-subapps', 'baseline-policy-view')">
+                <div class="app-icon icon-purple"><i data-lucide="book-open" style="width: 36px;"></i></div>
+                <div class="app-label">Baseline Policy</div>
+            </div>
+            <div class="app-item" onclick="openSubAppDirect('Baseline Configurations', 'baseline-subapps', 'baseline-compliance-view')">
+                <div class="app-icon icon-sky"><i data-lucide="shield-check" style="width: 36px;"></i></div>
+                <div class="app-label">Baseline Compliance</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3F. VENDOR SUITE SUB-APPS LAUNCHPAD -->
+    <div id="vendor-launchpad-screen" class="launchpad-container hidden">
+        <div class="back-nav-corner">
+            <div class="home-btn" onclick="backToMainLaunchpad()"><i data-lucide="arrow-left" style="width: 14px;"></i> Back to Launchpad</div>
+        </div>
+        <div class="launchpad-header">
+            <div class="launchpad-title">Third-Party Vendor Governance (VRM)</div>
+            <div class="launchpad-subtitle">Vendor procurement, ongoing SOC 2 assessment, and access termination</div>
+        </div>
+        <div class="sub-apps-grid">
+            <div class="app-item" onclick="openSubAppDirect('Vendor Governance', 'vendor-subapps', 'vendor-registry-view')">
+                <div class="app-icon icon-teal"><i data-lucide="building" style="width: 36px;"></i></div>
+                <div class="app-label">Vendor Library</div>
+            </div>
+            <div class="app-item" onclick="openSubAppDirect('Vendor Governance', 'vendor-subapps', 'vendor-workflow-view')">
+                <div class="app-icon icon-emerald"><i data-lucide="user-plus" style="width: 36px;"></i></div>
+                <div class="app-label">Vendor Onboarding</div>
+            </div>
+            <div class="app-item" onclick="openSubAppDirect('Vendor Governance', 'vendor-subapps', 'vendor-reviews-view')">
+                <div class="app-icon icon-amber"><i data-lucide="search-check" style="width: 36px;"></i></div>
+                <div class="app-label">Vendor Reviews Status</div>
+            </div>
+            <div class="app-item" onclick="openSubAppDirect('Vendor Governance', 'vendor-subapps', 'vendor-offboarding-view')">
+                <div class="app-icon icon-crimson"><i data-lucide="user-minus" style="width: 36px;"></i></div>
+                <div class="app-label">Vendor Offboarding</div>
+            </div>
+            <div class="app-item" onclick="openSubAppDirect('Vendor Governance', 'vendor-subapps', 'vendor-policy-view')">
+                <div class="app-icon icon-purple"><i data-lucide="file-check" style="width: 36px;"></i></div>
+                <div class="app-label">Vendor Policies</div>
+            </div>
+            <div class="app-item" onclick="openSubAppDirect('Vendor Governance', 'vendor-subapps', 'vendor-compliance-view')">
+                <div class="app-icon icon-sky"><i data-lucide="shield-alert" style="width: 36px;"></i></div>
+                <div class="app-label">Vendor Compliance</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3G. PRIVACY SUB-APPS LAUNCHPAD -->
+    <div id="privacy-launchpad-screen" class="launchpad-container hidden">
+        <div class="back-nav-corner">
+            <div class="home-btn" onclick="backToMainLaunchpad()"><i data-lucide="arrow-left" style="width: 14px;"></i> Back to Launchpad</div>
+        </div>
+        <div class="launchpad-header">
+            <div class="launchpad-title">Data Privacy & Regulatory Protection</div>
+            <div class="launchpad-subtitle">Compliance operations across GDPR, CCPA, DSAR intake, and impact assessments</div>
+        </div>
+        <div class="sub-apps-grid">
+            <div class="app-item" onclick="openSubAppDirect('Privacy Hub', 'privacy-subapps', 'privacy-dsar-view')">
+                <div class="app-icon icon-cyan"><i data-lucide="file-search" style="width: 36px;"></i></div>
+                <div class="app-label">DSAR Intake Portal</div>
+            </div>
+            <div class="app-item" onclick="openSubAppDirect('Privacy Hub', 'privacy-subapps', 'privacy-policy-view')">
+                <div class="app-icon icon-purple"><i data-lucide="book-open" style="width: 36px;"></i></div>
+                <div class="app-label">Privacy Policy</div>
+            </div>
+            <div class="app-item" onclick="openSubAppDirect('Privacy Hub', 'privacy-subapps', 'privacy-compliance-view')">
+                <div class="app-icon icon-sky"><i data-lucide="shield-check" style="width: 36px;"></i></div>
+                <div class="app-label">Privacy Compliance</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3H. CUSTOMER MANAGEMENT SUB-APPS LAUNCHPAD -->
+    <div id="customer-launchpad-screen" class="launchpad-container hidden">
+        <div class="back-nav-corner">
+            <div class="home-btn" onclick="backToMainLaunchpad()"><i data-lucide="arrow-left" style="width: 14px;"></i> Back to Launchpad</div>
+        </div>
+        <div class="launchpad-header">
+            <div class="launchpad-title">Customer Lifecycle & Security Isolation</div>
+            <div class="launchpad-subtitle">B2B tenant provisioning, cryptographic isolation, and verified contract termination</div>
+        </div>
+        <div class="sub-apps-grid">
+            <div class="app-item" onclick="openSubAppDirect('Customer Security', 'customer-subapps', 'customer-onboarding-view')">
+                <div class="app-icon icon-emerald"><i data-lucide="user-check" style="width: 36px;"></i></div>
+                <div class="app-label">Customer Onboarding</div>
+            </div>
+            <div class="app-item" onclick="openSubAppDirect('Customer Security', 'customer-subapps', 'customer-offboarding-view')">
+                <div class="app-icon icon-crimson"><i data-lucide="user-x" style="width: 36px;"></i></div>
+                <div class="app-label">Customer Offboarding</div>
+            </div>
+            <div class="app-item" onclick="openSubAppDirect('Customer Security', 'customer-subapps', 'customer-policy-view')">
+                <div class="app-icon icon-purple"><i data-lucide="book-open" style="width: 36px;"></i></div>
+                <div class="app-label">Customer Security Policy</div>
+            </div>
+            <div class="app-item" onclick="openSubAppDirect('Customer Security', 'customer-subapps', 'customer-compliance-view')">
+                <div class="app-icon icon-sky"><i data-lucide="shield-check" style="width: 36px;"></i></div>
+                <div class="app-label">Customer Compliance</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3I. RISK & CONTROLS SUB-APPS LAUNCHPAD -->
+    <div id="risk-launchpad-screen" class="launchpad-container hidden">
+        <div class="back-nav-corner">
+            <div class="home-btn" onclick="backToMainLaunchpad()"><i data-lucide="arrow-left" style="width: 14px;"></i> Back to Launchpad</div>
+        </div>
+        <div class="launchpad-header">
+            <div class="launchpad-title">Enterprise Risk & Controls Cross-Walk</div>
+            <div class="launchpad-subtitle">Unified controls mapped to SOC 2, ISO 27001, and NIST CSF</div>
+        </div>
+        <div class="sub-apps-grid">
+            <div class="app-item" onclick="openSubAppDirect('Risk & Controls', 'risk-subapps', 'risk-register-view')">
+                <div class="app-icon icon-indigo"><i data-lucide="alert-triangle" style="width: 36px;"></i></div>
+                <div class="app-label">Risk Register Matrix</div>
+            </div>
+            <div class="app-item" onclick="openSubAppDirect('Risk & Controls', 'risk-subapps', 'risk-controls-view')">
+                <div class="app-icon icon-emerald"><i data-lucide="check-square" style="width: 36px;"></i></div>
+                <div class="app-label">Master Internal Controls</div>
+            </div>
+            <div class="app-item" onclick="openSubAppDirect('Risk & Controls', 'risk-subapps', 'risk-framework-view')">
+                <div class="app-icon icon-purple"><i data-lucide="git-merge" style="width: 36px;"></i></div>
+                <div class="app-label">Framework Cross-Walk</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. WORKSPACE APP WINDOW -->
+    <div id="app-window">
+        <div class="window-header">
+            <div class="traffic-lights">
+                <div class="light light-close" onclick="closeModule()"></div>
+                <div class="light light-min"></div>
+                <div class="light light-max"></div>
+            </div>
+            <div style="font-size: 0.88rem; font-weight: 600;" id="active-app-name">Operations Console</div>
+            <div style="display: flex; gap: 10px; align-items: center;">
+                <div id="auditor-mode-badge" style="display: none;" class="status-pill warning">
+                    <i data-lucide="eye" style="width: 12px;"></i> AUDITOR ACTIVE (READ-ONLY)
+                </div>
+                <div class="home-btn" onclick="closeModule()">
+                    <i data-lucide="grid" style="width: 14px;"></i> Launchpad
+                </div>
+            </div>
+        </div>
+
+        <div class="window-body">
+            <!-- Sidebar Navigation -->
+            <div class="sub-app-sidebar">
+                
+                <!-- UNIFIED AUDIT NAVIGATION -->
+                <div class="sub-nav-group" id="unified-audit-subapps" style="display: none;">
+                    <div class="sub-app-title">Auditor Operations</div>
+                    <div class="sub-app-item active" onclick="switchSubView('unified-audit-view', this)"><i data-lucide="pie-chart"></i> Unified Compliance Hub</div>
+                    <div class="sub-app-item" onclick="switchSubView('central-policy-view', this)"><i data-lucide="book-open"></i> Full Policy Library</div>
+                    <div class="sub-app-item" onclick="switchSubView('auditor-attestation-view', this)"><i data-lucide="file-signature"></i> Auditor Attestation</div>
+                </div>
+
+                <!-- CENTRAL POLICY LIBRARY NAV -->
+                <div class="sub-nav-group" id="central-policy-subapps" style="display: none;">
+                    <div class="sub-app-title">Policy Governance</div>
+                    <div class="sub-app-item active" onclick="switchSubView('central-policy-view', this)"><i data-lucide="layers"></i> All Enterprise Policies</div>
+                    <div class="sub-app-item" onclick="switchSubView('risk-framework-view', this)"><i data-lucide="git-merge"></i> Cross-Walk Mappings</div>
+                </div>
+
+                <!-- HR SIDE NAV -->
+                <div class="sub-nav-group" id="hr-subapps" style="display: none;">
+                    <div class="sub-app-title">HR Operations</div>
+                    <div class="sub-app-item" onclick="switchSubView('hr-registry-view', this)"><i data-lucide="contact"></i> Employee Registry</div>
+                    <div class="sub-app-item" onclick="switchSubView('hr-orgchart-view', this)"><i data-lucide="network"></i> Organization Chart</div>
+                    <div class="sub-app-item active" onclick="switchSubView('hr-onboarding-view', this)"><i data-lucide="user-plus"></i> Onboarding Flow</div>
+                    <div class="sub-app-item" onclick="switchSubView('hr-rolechange-view', this)"><i data-lucide="user-cog"></i> Role Change Request</div>
+                    <div class="sub-app-item" onclick="switchSubView('hr-disciplinary-view', this)"><i data-lucide="alert-octagon"></i> Disciplinary Records</div>
+                    <div class="sub-app-item" onclick="switchSubView('hr-offboarding-view', this)"><i data-lucide="user-minus"></i> Offboarding Flow</div>
+                    <div class="sub-app-item" onclick="switchSubView('hr-policy-view', this)"><i data-lucide="book-open"></i> HR Policies</div>
+                    <div class="sub-app-item" onclick="switchSubView('hr-compliance-view', this)"><i data-lucide="shield-check"></i> HR Compliance</div>
+                </div>
+
+                <!-- EMPLOYEE TRAININGS NAV -->
+                <div class="sub-nav-group" id="training-subapps" style="display: none;">
+                    <div class="sub-app-title">Training Management</div>
+                    <div class="sub-app-item active" onclick="switchSubView('trainings-mandatory-view', this)"><i data-lucide="shield-alert"></i> Mandatory Trainings</div>
+                    <div class="sub-app-item" onclick="switchSubView('trainings-role-view', this)"><i data-lucide="briefcase"></i> Role-Based Trainings</div>
+                    <div class="sub-app-item" onclick="switchSubView('trainings-policy-view', this)"><i data-lucide="file-check"></i> Policy Trainings</div>
+                    <div class="sub-app-item" onclick="switchSubView('trainings-policy-doc-view', this)"><i data-lucide="book-open"></i> Training Policy</div>
+                    <div class="sub-app-item" onclick="switchSubView('trainings-compliance-view', this)"><i data-lucide="clipboard-check"></i> Training Compliance</div>
+                </div>
+
+                <!-- ACCESS MANAGEMENT NAV -->
+                <div class="sub-nav-group" id="access-subapps" style="display: none;">
+                    <div class="sub-app-title">IAM & Privilege Hub</div>
+                    <div class="sub-app-item active" onclick="switchSubView('access-request-view', this)"><i data-lucide="user-check"></i> Access Requests</div>
+                    <div class="sub-app-item" onclick="switchSubView('access-uar-view', this)"><i data-lucide="refresh-cw"></i> User Access Reviews</div>
+                    <div class="sub-app-item" onclick="switchSubView('access-pim-view', this)"><i data-lucide="shield-alert"></i> High Privileged Users</div>
+                    <div class="sub-app-item" onclick="switchSubView('access-logs-view', this)"><i data-lucide="list"></i> Access Logs</div>
+                    <div class="sub-app-item" onclick="switchSubView('access-removal-view', this)"><i data-lucide="user-x"></i> Access Removal Request</div>
+                    <div class="sub-app-item" onclick="switchSubView('access-policy-view', this)"><i data-lucide="book-open"></i> Access Policy</div>
+                    <div class="sub-app-item" onclick="switchSubView('access-compliance-view', this)"><i data-lucide="shield-check"></i> Access Compliance</div>
+                </div>
+
+                <!-- BACKUPS SIDE NAV -->
+                <div class="sub-nav-group" id="backups-subapps" style="display: none;">
+                    <div class="sub-app-title">Backup & Recovery</div>
+                    <div class="sub-app-item active" onclick="switchSubView('backups-config-view', this)"><i data-lucide="settings-2"></i> Backup Configurations</div>
+                    <div class="sub-app-item" onclick="switchSubView('backups-logs-view', this)"><i data-lucide="terminal"></i> Backup Logs</div>
+                    <div class="sub-app-item" onclick="switchSubView('backups-policy-view', this)"><i data-lucide="book-open"></i> Backup Policy</div>
+                    <div class="sub-app-item" onclick="switchSubView('backups-compliance-view', this)"><i data-lucide="shield-check"></i> Backup Compliance</div>
+                </div>
+
+                <!-- BASELINE CONFIGURATION NAV -->
+                <div class="sub-nav-group" id="baseline-subapps" style="display: none;">
+                    <div class="sub-app-title">Hardening Baselines</div>
+                    <div class="sub-app-item active" onclick="switchSubView('baseline-devices-view', this)"><i data-lucide="laptop"></i> Devices Baseline</div>
+                    <div class="sub-app-item" onclick="switchSubView('baseline-software-view', this)"><i data-lucide="box"></i> Software Baseline</div>
+                    <div class="sub-app-item" onclick="switchSubView('baseline-cloud-view', this)"><i data-lucide="cloud"></i> Cloud Baseline</div>
+                    <div class="sub-app-item" onclick="switchSubView('baseline-policy-view', this)"><i data-lucide="book-open"></i> Baseline Policy</div>
+                    <div class="sub-app-item" onclick="switchSubView('baseline-compliance-view', this)"><i data-lucide="shield-check"></i> Baseline Compliance</div>
+                </div>
+
+                <!-- VENDOR SIDE NAV -->
+                <div class="sub-nav-group" id="vendor-subapps" style="display: none;">
+                    <div class="sub-app-title">Vendor Governance</div>
+                    <div class="sub-app-item active" onclick="switchSubView('vendor-registry-view', this)"><i data-lucide="building"></i> Vendor Library</div>
+                    <div class="sub-app-item" onclick="switchSubView('vendor-workflow-view', this)"><i data-lucide="user-plus"></i> Vendor Onboarding</div>
+                    <div class="sub-app-item" onclick="switchSubView('vendor-reviews-view', this)"><i data-lucide="search-check"></i> Vendor Reviews Status</div>
+                    <div class="sub-app-item" onclick="switchSubView('vendor-offboarding-view', this)"><i data-lucide="user-minus"></i> Vendor Offboarding</div>
+                    <div class="sub-app-item" onclick="switchSubView('vendor-policy-view', this)"><i data-lucide="file-check"></i> Vendor Policies</div>
+                    <div class="sub-app-item" onclick="switchSubView('vendor-compliance-view', this)"><i data-lucide="shield-alert"></i> Vendor Compliance</div>
+                </div>
+
+                <!-- COMPLIANCE CALENDAR NAV -->
+                <div class="sub-nav-group" id="calendar-subapps" style="display: none;">
+                    <div class="sub-app-title">Audit Schedule</div>
+                    <div class="sub-app-item active" onclick="switchSubView('calendar-view', this)"><i data-lucide="calendar"></i> Control Calendar</div>
+                </div>
+
+                <!-- PRIVACY HUB NAV -->
+                <div class="sub-nav-group" id="privacy-subapps" style="display: none;">
+                    <div class="sub-app-title">Privacy Governance</div>
+                    <div class="sub-app-item active" onclick="switchSubView('privacy-dsar-view', this)"><i data-lucide="file-search"></i> DSAR Intake</div>
+                    <div class="sub-app-item" onclick="switchSubView('privacy-policy-view', this)"><i data-lucide="book-open"></i> Privacy Policy</div>
+                    <div class="sub-app-item" onclick="switchSubView('privacy-compliance-view', this)"><i data-lucide="shield-check"></i> Privacy Dashboard</div>
+                </div>
+
+                <!-- CUSTOMER MANAGEMENT NAV -->
+                <div class="sub-nav-group" id="customer-subapps" style="display: none;">
+                    <div class="sub-app-title">Customer Lifecycle</div>
+                    <div class="sub-app-item active" onclick="switchSubView('customer-onboarding-view', this)"><i data-lucide="user-check"></i> Customer Onboarding</div>
+                    <div class="sub-app-item" onclick="switchSubView('customer-offboarding-view', this)"><i data-lucide="user-x"></i> Customer Offboarding</div>
+                    <div class="sub-app-item" onclick="switchSubView('customer-policy-view', this)"><i data-lucide="book-open"></i> Customer Security Policy</div>
+                    <div class="sub-app-item" onclick="switchSubView('customer-compliance-view', this)"><i data-lucide="shield-check"></i> Customer Compliance</div>
+                </div>
+
+                <!-- RISK SIDE NAV -->
+                <div class="sub-nav-group" id="risk-subapps" style="display: none;">
+                    <div class="sub-app-title">Risk & Controls</div>
+                    <div class="sub-app-item active" onclick="switchSubView('risk-register-view', this)"><i data-lucide="alert-triangle"></i> Risk Matrix</div>
+                    <div class="sub-app-item" onclick="switchSubView('risk-controls-view', this)"><i data-lucide="check-square"></i> Internal Controls Hub</div>
+                    <div class="sub-app-item" onclick="switchSubView('risk-framework-view', this)"><i data-lucide="git-merge"></i> Framework Cross-Walk</div>
+                </div>
+
+                <!-- GENERIC MODULES -->
+                <div class="sub-nav-group" id="generic-module-nav" style="display: none;">
+                    <div class="sub-app-title" id="generic-sidebar-title">Module Section</div>
+                    <div class="sub-app-item active" onclick="switchSubView('generic-console-view', this)"><i data-lucide="layers"></i> Operational View</div>
+                    <div class="sub-app-item" onclick="switchSubView('generic-policy-view', this)"><i data-lucide="book-open"></i> Applicable Policies</div>
+                    <div class="sub-app-item" onclick="switchSubView('generic-compliance-view', this)"><i data-lucide="shield-check"></i> Module Compliance</div>
+                </div>
+            </div>
+
+            <!-- Workspace Main Stage -->
+            <div class="workspace-stage">
+                
+                <!-- UNIFIED COMPLIANCE AUDIT HUB -->
+                <div class="sub-view" id="unified-audit-view">
+                    <div class="glass-header">
+                        <div class="glass-title">
+                            <h2 id="audit-hub-title">Unified Enterprise Compliance Dashboard</h2>
+                            <p>Continuous audit monitoring of technical, administrative, and operational controls for SOC 2 Type II & ISO 27001:2022.</p>
+                        </div>
+                        <div style="display: flex; gap: 12px;">
+                            <button class="btn-primary" id="submit-auditor-btn" style="background: linear-gradient(135deg, #10b981, #059669);" onclick="submitToExternalAuditor()">
+                                <i data-lucide="send" style="width: 16px;"></i> Submit Evidence to External Auditor
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="metric-grid">
+                        <div class="metric-card"><div class="lbl">Total Monitored Controls</div><div class="val" id="val-total-controls">--</div></div>
+                        <div class="metric-card"><div class="lbl">Automated Pass Rate</div><div class="val" style="color: #34d399;" id="val-pass-rate">--%</div></div>
+                        <div class="metric-card"><div class="lbl">SOC 2 Trust Criteria</div><div class="val" style="color: #38bdf8;">5/5 Covered</div></div>
+                        <div class="metric-card"><div class="lbl">Auditor Package State</div><div class="val" id="val-audit-state" style="color: #c084fc; font-size: 1.1rem; margin-top: 10px;">Package Ready</div></div>
+                    </div>
+
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px; margin-bottom: 12px;">
+                        <h3 style="font-size: 1rem; font-weight: 600;">Operational Controls Master Register</h3>
+                        <div style="font-size: 0.8rem; color: #94a3b8;">Filter by Domain: 
+                            <select id="ctrl-domain-filter" onchange="renderUnifiedControlsTable()" style="background: #0f172a; color: white; border: 1px solid var(--border-color); border-radius: 6px; padding: 4px 8px; margin-left: 6px;">
+                                <option value="ALL">All Modules</option>
+                                <option value="HR">Human Resources</option>
+                                <option value="TRAIN">Trainings</option>
+                                <option value="IAM">Access Management</option>
+                                <option value="VRM">Vendor Risk</option>
+                                <option value="BCP">Backups & DR</option>
+                                <option value="CFG">Baselines</option>
+                                <option value="PRV">Privacy</option>
+                                <option value="CUST">Customer Ops</option>
+                                <option value="IT">Asset & MDM</option>
+                                <option value="SEC">SecOps & Vuln</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <table class="mac-table">
+                        <thead>
+                            <tr>
+                                <th>Control Code</th>
+                                <th>Control Name & Objective</th>
+                                <th>Module Source</th>
+                                <th>Frameworks</th>
+                                <th>Operational Status</th>
+                                <th>Evidence Verification</th>
+                            </tr>
+                        </thead>
+                        <tbody id="unified-controls-table-body"></tbody>
+                    </table>
+                </div>
+
+                <!-- AUDITOR ATTESTATION VIEW -->
+                <div class="sub-view" id="auditor-attestation-view">
+                    <div class="glass-header">
+                        <div class="glass-title">
+                            <h2>External Auditor Attestation Console</h2>
+                            <p>Independent CPA/Auditor verification records, evidence validation timestamps, and SOC 2 Type II report issuance.</p>
+                        </div>
+                    </div>
+                    <div class="glass-card" style="max-width: 800px;">
+                        <h3 style="font-size: 1.1rem; margin-bottom: 12px; color: #f8fafc;">SOC 2 Type II Examination Log</h3>
+                        <p style="font-size: 0.85rem; color: #94a3b8; line-height: 1.6; margin-bottom: 18px;">
+                            We have examined management’s assertion that scero maintained effective controls over security, availability, and confidentiality based on the Trust Services Criteria throughout the observation period.
+                        </p>
+                        <div style="background: rgba(0,0,0,0.3); border: 1px solid var(--border-color); padding: 18px; border-radius: 12px; margin-bottom: 20px;">
+                            <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                                <span style="font-size: 0.82rem; color: #94a3b8;">Package Receipt Status:</span>
+                                <span class="status-pill success" id="auditor-receipt-status">Evidence Package Verified</span>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                                <span style="font-size: 0.82rem; color: #94a3b8;">Independent Firm:</span>
+                                <span style="font-size: 0.85rem; font-weight: 600;">Deloitte & Touche LLP / Grant Thornton</span>
+                            </div>
+                        </div>
+                        <button class="btn-primary" onclick="alert('Digital Auditor Signature Recorded. Certificate Issued.')">
+                            <i data-lucide="check-circle" style="width: 16px;"></i> Issue Preliminary SOC 2 Opinion
+                        </button>
+                    </div>
+                </div>
+
+                <!-- CENTRAL POLICY LIBRARY VIEW -->
+                <div class="sub-view" id="central-policy-view">
+                    <div class="glass-header">
+                        <div class="glass-title">
+                            <h2>SOC 2, ISO 27001 & NIST Enterprise Policy Library</h2>
+                            <p>Master compliance policies with dynamic document viewing, configuration toggles, and multi-framework mapping.</p>
+                        </div>
+                        <button class="btn-primary" onclick="openPolicyConfigModal('ALL')">
+                            <i data-lucide="sliders" style="width: 16px;"></i> Batch Configure All Policies
+                        </button>
+                    </div>
+                    <div id="policy-library-container"></div>
+                </div>
+
+                <!-- HR VIEWS -->
+                <div class="sub-view" id="hr-registry-view">
+                    <div class="glass-header">
+                        <div class="glass-title">
+                            <h2>Employee Registry Directory</h2>
+                            <p>Internal corporate directory, reporting lines, and active identity governance.</p>
+                        </div>
+                        <button class="btn-primary" onclick="alert('Add Employee Modal triggered!')">+ Add Employee</button>
+                    </div>
+                    <table class="mac-table" id="hr-employee-table">
+                        <thead><tr><th>Emp ID</th><th>Full Name</th><th>Email</th><th>Role</th><th>Reporting Manager</th><th>Status</th></tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+
+                <div class="sub-view" id="hr-orgchart-view">
+                    <div class="glass-header">
+                        <div class="glass-title">
+                            <h2>Automated Organization Hierarchy</h2>
+                            <p>Derived automatically from Employee Registry reporting structures (CEO to all operational levels).</p>
+                        </div>
+                    </div>
+                    <div class="glass-card">
+                        <div class="org-chart-wrapper" id="org-chart-container"></div>
+                    </div>
+                </div>
+
+                <div class="sub-view" id="hr-rolechange-view">
+                    <div class="glass-header">
+                        <div class="glass-title">
+                            <h2>Role Change Requests & Privilege Re-Evaluation</h2>
+                            <p>Audited approval pipeline ensuring automatic re-calibration of RBAC privileges (Control HR-08).</p>
+                        </div>
+                        <button class="btn-primary" onclick="triggerMockRoleChange()">+ New Role Change Request</button>
+                    </div>
+                    <table class="mac-table">
+                        <thead><tr><th>Request ID</th><th>Employee</th><th>Current Role</th><th>Requested Role</th><th>Manager Approval</th><th>Security Recertification</th><th>Status</th></tr></thead>
+                        <tbody>
+                            <tr><td>RCR-2026-08</td><td>Elena Rostova</td><td>InfoSec Analyst</td><td>Lead Security Engineer</td><td><span class="status-pill success">Approved</span></td><td><span class="status-pill success">RBAC Updated</span></td><td><span class="badge-pill badge-green">Executed</span></td></tr>
+                            <tr><td>RCR-2026-11</td><td>Alex Morgan</td><td>Lead Designer</td><td>Product Design Director</td><td><span class="status-pill success">Approved</span></td><td><span class="status-pill warning">Pending PIM Check</span></td><td><span class="badge-pill badge-orange">In Review</span></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="sub-view" id="hr-disciplinary-view">
+                    <div class="glass-header">
+                        <div class="glass-title">
+                            <h2>Employee Disciplinary Process Records</h2>
+                            <p>Auditable tracking of policy infractions, acceptable use violations, and HR remediation (Control HR-12).</p>
+                        </div>
+                        <button class="btn-secondary" onclick="alert('Disciplinary intake opened.')">+ Log Incident</button>
+                    </div>
+                    <table class="mac-table">
+                        <thead><tr><th>Case ID</th><th>Employee</th><th>Violation Type</th><th>Date Logged</th><th>HR Officer</th><th>Remediation Status</th></tr></thead>
+                        <tbody>
+                            <tr><td>DIS-2026-01</td><td>Confidential (Sales Dept)</td><td>Unauthorized Cloud Storage Upload (AUP Breach)</td><td>2026-02-14</td><td>Marcus Vance</td><td><span class="status-pill success">LMS Retraining Completed</span></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="sub-view active" id="hr-onboarding-view">
+                    <div class="pipeline-layout">
+                        <div class="pipeline-drawer">
+                            <div class="drawer-header">
+                                <h2>Onboarding Pipeline</h2>
+                                <p>Automated SOC 2 Compliance Steps</p>
+                            </div>
+                            <ul class="pipeline-steps-list">
+                                <li class="step-node active" onclick="activateStage('hr', 0)"><div><span class="step-badge">HR-01</span></div><div class="step-info"><h4>Candidate Intake</h4><p>Identity & profile data</p></div></li>
+                                <li class="step-node" onclick="activateStage('hr', 1)"><div><span class="step-badge">HR-02</span></div><div class="step-info"><h4>Document Verification</h4><p>CV & Government ID</p></div></li>
+                                <li class="step-node" onclick="activateStage('hr', 2)"><div><span class="step-badge">HR-03</span></div><div class="step-info"><h4>Offer & NDA Signing</h4><p>Attestation signature</p></div></li>
+                                <li class="step-node" onclick="activateStage('hr', 3)"><div><span class="step-badge">HR-04</span></div><div class="step-info"><h4>BGV Vendor Screening</h4><p>Background verification lock</p></div></li>
+                                <li class="step-node" onclick="activateStage('hr', 4)"><div><span class="step-badge">HR-05</span></div><div class="step-info"><h4>Day-1 HR Approval</h4><p>Hire date authorization</p></div></li>
+                                <li class="step-node" onclick="activateStage('hr', 5)"><div><span class="step-badge">HR-06</span></div><div class="step-info"><h4>IT Access Provisioning</h4><p>Role-based access matrix</p></div></li>
+                                <li class="step-node" onclick="activateStage('hr', 6)"><div><span class="step-badge">HR-07</span></div><div class="step-info"><h4>Security Induction LMS</h4><p>Mandatory training trigger</p></div></li>
+                            </ul>
+                        </div>
+
+                        <div class="glass-card">
+                            <div class="panel-stage active" id="hr-stage-0">
+                                <div class="glass-header"><div class="glass-title"><h2>Initiate Onboarding Pipeline</h2><p>HR Control HR-01 (SOC 2: CC6.1, ISO: A.5.18)</p></div><span class="status-pill info">Step 1 of 7</span></div>
+                                <div class="form-grid">
+                                    <div class="input-group"><label>First Name</label><div class="input-wrapper"><i data-lucide="user"></i><input type="text" id="ob-first-name" value="Michael"></div></div>
+                                    <div class="input-group"><label>Last Name</label><div class="input-wrapper"><i data-lucide="user"></i><input type="text" id="ob-last-name" value="Corvin"></div></div>
+                                    <div class="input-group form-full"><label>Corporate Email (Assigned)</label><div class="input-wrapper"><i data-lucide="mail"></i><input type="email" id="ob-email" value="michael.c@scero.com"></div></div>
+                                </div>
+                                <div style="margin-top: 24px; display: flex; justify-content: flex-end;"><button class="btn-primary" onclick="activateStage('hr', 1)">Submit & Advance to Verification <i data-lucide="arrow-right" style="width: 16px;"></i></button></div>
+                            </div>
+                            <div class="panel-stage" id="hr-stage-1">
+                                <div class="glass-header"><div class="glass-title"><h2>Document & Identity Verification</h2><p>HR Control HR-02 (SOC 2: CC6.2, ISO: A.5.11)</p></div><span class="status-pill success">Verified</span></div>
+                                <p style="font-size: 0.85rem; color: #94a3b8; margin-bottom: 20px;">Candidate credentials verified via Primary Source Verification (PSV) portal.</p>
+                                <button class="btn-primary" onclick="activateStage('hr', 2)">Confirm Document Authenticity <i data-lucide="arrow-right" style="width: 16px;"></i></button>
+                            </div>
+                            <div class="panel-stage" id="hr-stage-2">
+                                <div class="glass-header"><div class="glass-title"><h2>Offer Execution & NDA Signing</h2><p>HR Control HR-03 (SOC 2: CC6.3, ISO: A.6.1)</p></div><span class="status-pill success">Attested</span></div>
+                                <div style="background: rgba(0,0,0,0.3); border: 1px dashed var(--border-color); border-radius: 12px; padding: 24px; text-align: center; margin-bottom: 20px;">
+                                    <i data-lucide="file-check" style="width: 32px; height: 32px; color: #38bdf8; margin-bottom: 8px;"></i>
+                                    <p style="font-size: 0.88rem;">Confidentiality Agreement & Offer Accepted Digitally</p>
+                                </div>
+                                <button class="btn-primary" onclick="activateStage('hr', 3)">Proceed to Background Check <i data-lucide="arrow-right" style="width: 16px;"></i></button>
+                            </div>
+                            <div class="panel-stage" id="hr-stage-3">
+                                <div class="glass-header"><div class="glass-title"><h2>Third-Party BGV Screening</h2><p>HR Control HR-04 (SOC 2: CC1.1, ISO: A.5.11)</p></div><span class="status-pill info">Screening In Progress</span></div>
+                                <p style="font-size: 0.85rem; color: #94a3b8; margin-bottom: 20px;">Automated API webhook connected to HireRight screening service.</p>
+                                <button class="btn-primary" onclick="activateStage('hr', 4)">Simulate BGV Cleared Callback</button>
+                            </div>
+                            <div class="panel-stage" id="hr-stage-4">
+                                <div class="glass-header"><div class="glass-title"><h2>Day-1 HR Approval Gate</h2><p>HR Control HR-05 (SOC 2: CC6.1, ISO: A.5.15)</p></div><span class="status-pill success">Cleared</span></div>
+                                <button class="btn-primary" onclick="activateStage('hr', 5)">Grant Official HR Approval</button>
+                            </div>
+                            <div class="panel-stage" id="hr-stage-5">
+                                <div class="glass-header"><div class="glass-title"><h2>IT Provisioning & RBAC Matrix</h2><p>HR Control HR-06 (SOC 2: CC6.2, ISO: A.8.2)</p></div></div>
+                                <p style="font-size: 0.85rem; color: #94a3b8; margin-bottom: 18px;">Automated Okta/Azure SSO identity generation and hardware YubiKey MFA enrollment.</p>
+                                <button class="btn-primary" onclick="activateStage('hr', 6)">Provision SSO & Enforce MFA</button>
+                            </div>
+                            <div class="panel-stage" id="hr-stage-6">
+                                <div class="glass-header"><div class="glass-title"><h2>Mandatory Security Induction & Automated Email Dispatch</h2><p>HR Control HR-07 / TRN-01</p></div><span class="status-pill success">Complete</span></div>
+                                <p style="font-size: 0.88rem; color: #cbd5e1; margin-bottom: 16px;">
+                                    Upon onboarding completion, the system automatically registers the new hire in the <strong>Trainings Engine</strong> and dispatches an induction email containing required modules.
+                                </p>
+                                <button class="btn-primary" style="background: #10b981;" onclick="completeOnboardingAndDispatchEmail()">
+                                    <i data-lucide="mail-check" style="width: 16px;"></i> Complete Onboarding & Dispatch Training Email
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="sub-view" id="hr-offboarding-view">
+                    <div class="glass-header">
+                        <div class="glass-title">
+                            <h2>Offboarding Governance & De-Provisioning</h2>
+                            <p>Enforce 24-hour access revocation and asset reclamation (Control HR-09 & HR-11).</p>
+                        </div>
+                        <button class="btn-primary" onclick="alert('Initiated Employee Termination Deprovisioning Flow')"><i data-lucide="user-x" style="width: 14px;"></i> Initiate Exit</button>
+                    </div>
+                    <table class="mac-table">
+                        <thead><tr><th>Employee</th><th>Deprovision Target</th><th>SSO Revocation (HR-09)</th><th>Asset Returned (HR-11)</th><th>Action</th></tr></thead>
+                        <tbody>
+                            <tr>
+                                <td>Chris Taylor (Sales)</td>
+                                <td>Immediate Exit</td>
+                                <td><span class="status-pill success">Revoked (&lt; 2 hrs)</span></td>
+                                <td><span class="status-pill warning">Pending Courier</span></td>
+                                <td><button class="btn-secondary" onclick="alert('Asset checked in')">Sign-off Return</button></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="sub-view" id="hr-policy-view">
+                    <div class="glass-header">
+                        <div class="glass-title">
+                            <h2>HR Security Policies</h2>
+                            <p>Governing acceptable use, background screening, access rights, and disciplinary protocols.</p>
+                        </div>
+                        <button class="btn-primary" onclick="openPolicyConfigModal('POL-HR-01')"><i data-lucide="sliders" style="width: 14px;"></i> Configure HR Policies</button>
+                    </div>
+                    <div id="hr-policies-container"></div>
+                </div>
+
+                <div class="sub-view" id="hr-compliance-view">
+                    <div class="glass-header">
+                        <div class="glass-title">
+                            <h2>HR Compliance Dashboard</h2>
+                            <p>Continuous audit metrics across all HR controls.</p>
+                        </div>
+                    </div>
+                    <table class="mac-table" id="hr-compliance-table">
+                        <thead><tr><th>Control ID</th><th>Control Description</th><th>Frameworks</th><th>Operational Status</th></tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+
+                <!-- EMPLOYEE TRAININGS SUITE SUB-VIEWS -->
+                <div class="sub-view" id="trainings-mandatory-view">
+                    <div class="glass-header"><div class="glass-title"><h2>Mandatory Security Awareness Training</h2><p>Control TRN-01: Annual Phishing, Social Engineering, and Data Handling.</p></div></div>
+                    <table class="mac-table">
+                        <thead><tr><th>Module</th><th>Frequency</th><th>Target Audience</th><th>Pass Threshold</th><th>Current Fleet Status</th></tr></thead>
+                        <tbody>
+                            <tr><td>SOC 2 Security Awareness Induction</td><td>Onboarding + Annual</td><td>100% Workforce</td><td>100% Attestation</td><td><span class="status-pill success">Active & Enforced</span></td></tr>
+                            <tr><td>Phishing Simulation & Defensive Hygiene</td><td>Monthly Randomized</td><td>100% Workforce</td><td>&lt; 2% Failure Rate</td><td><span class="status-pill success">Active (0.8% Failure)</span></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="sub-view" id="trainings-role-view">
+                    <div class="glass-header"><div class="glass-title"><h2>Role-Based Specialization Training</h2><p>Control TRN-02: Developer OWASP Top 10, Cloud Ops, and Financial Privileges.</p></div></div>
+                    <table class="mac-table">
+                        <thead><tr><th>Role Category</th><th>Curriculum Name</th><th>Enrolled</th><th>Completion</th></tr></thead>
+                        <tbody>
+                            <tr><td>Software Engineers</td><td>OWASP Top 10 & Secure SDLC Practices</td><td>42 Engineers</td><td><span class="status-pill success">98% Complete</span></td></tr>
+                            <tr><td>DevOps / SRE</td><td>AWS / K8s Least Privilege Security</td><td>14 Engineers</td><td><span class="status-pill success">100% Complete</span></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="sub-view" id="trainings-policy-view">
+                    <div class="glass-header"><div class="glass-title"><h2>Organizational Policy Attestations</h2><p>Control TRN-03: Annual sign-offs on Acceptable Use, Remote Work, and Code of Conduct.</p></div></div>
+                    <table class="mac-table">
+                        <thead><tr><th>Policy Title</th><th>Attestation Cycle</th><th>Current Rate</th><th>Action</th></tr></thead>
+                        <tbody>
+                            <tr><td>Acceptable Use Policy (POL-HR-01)</td><td>Annual / Hire Date</td><td>99.2% Signed</td><td><button class="btn-secondary" onclick="alert('Nudge sent to unsigned personnel')">Send Reminder</button></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="sub-view" id="trainings-policy-doc-view">
+                    <div class="glass-header"><div class="glass-title"><h2>Employee Training & Awareness Policy</h2><p>Formal audited standards for training frequency and dispatch.</p></div></div>
+                    <div id="training-policies-container"></div>
+                </div>
+
+                <div class="sub-view" id="trainings-compliance-view">
+                    <div class="glass-header">
+                        <div class="glass-title">
+                            <h2>Employee Training Compliance Dashboard</h2>
+                            <p>Real-time completion tracking with hire dates, assignment dates, due dates, and automated annual retraining schedules.</p>
+                        </div>
+                        <div style="display: flex; gap: 10px;">
+                            <button class="btn-secondary" onclick="triggerAnnualTrainingInvitations()">
+                                <i data-lucide="mail" style="width: 14px;"></i> Run Annual Training Dispatch
+                            </button>
+                            <select id="training-status-filter" onchange="renderTrainingRecordsTable()" style="background:#0f172a; color:white; border:1px solid var(--border-color); border-radius:6px; padding:4px 10px; font-size:0.8rem;">
+                                <option value="ALL">All Statuses</option>
+                                <option value="Compliant">Compliant Only</option>
+                                <option value="Overdue">Overdue Only</option>
+                                <option value="Pending">Pending Only</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="metric-grid">
+                        <div class="metric-card"><div class="lbl">Trained Personnel</div><div class="val" id="trn-metric-total">--</div></div>
+                        <div class="metric-card"><div class="lbl">Compliant Rate</div><div class="val" style="color: #34d399;" id="trn-metric-rate">--%</div></div>
+                        <div class="metric-card"><div class="lbl">Overdue Count</div><div class="val" style="color: #f87171;" id="trn-metric-overdue">--</div></div>
+                        <div class="metric-card"><div class="lbl">Annual Cycle</div><div class="val" style="color: #38bdf8;">Automated</div></div>
+                    </div>
+                    <table class="mac-table" id="trainings-matrix-table">
+                        <thead>
+                            <tr>
+                                <th>Emp ID & Name</th>
+                                <th>Curriculum</th>
+                                <th>Hire Date</th>
+                                <th>Assigned Date</th>
+                                <th>Due Date</th>
+                                <th>Completion Date</th>
+                                <th>Compliance Status</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+
+                <!-- ACCESS MANAGEMENT SUB-VIEWS -->
+                <div class="sub-view" id="access-request-view">
+                    <div class="glass-header">
+                        <div class="glass-title">
+                            <h2>User Access Provisioning Pipeline</h2>
+                            <p>Control IAM-01: Principle of Least Privilege role elevation and ticket-backed approvals.</p>
+                        </div>
+                        <button class="btn-primary" onclick="alert('Access Request Submitted for Manager Approval')">+ Request New Privilege</button>
+                    </div>
+                    <table class="mac-table">
+                        <thead><tr><th>Request ID</th><th>User</th><th>Target System</th><th>Privilege Level</th><th>Duration</th><th>Manager Approval</th><th>Status</th></tr></thead>
+                        <tbody>
+                            <tr><td>ACR-9901</td><td>Elena Rostova</td><td>AWS Prod (us-east-1)</td><td>Read-Only Logs</td><td>Permanent</td><td><span class="status-pill success">Approved</span></td><td><span class="badge-pill badge-green">Provisioned</span></td></tr>
+                            <tr><td>ACR-9902</td><td>Marcus Vance</td><td>Workday Core HR</td><td>Super Admin</td><td>72 Hours</td><td><span class="status-pill success">Approved</span></td><td><span class="badge-pill badge-orange">Active Timed</span></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="sub-view" id="access-uar-view">
+                    <div class="glass-header"><div class="glass-title"><h2>Quarterly User Access Reviews (UAR)</h2><p>Control IAM-03: Regular entitlement certification across production systems.</p></div><button class="btn-primary" onclick="alert('Quarterly UAR campaign created.')">Start New Review Campaign</button></div>
+                    <table class="mac-table">
+                        <thead><tr><th>Review Period</th><th>System</th><th>Accounts Audited</th><th>Revocations Mandated</th><th>Sign-off Status</th></tr></thead>
+                        <tbody>
+                            <tr><td>Q1 2026</td><td>AWS IAM & Identity Center</td><td>124 Accounts</td><td>4 Revoked</td><td><span class="status-pill success">Certified by VP Eng</span></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="sub-view" id="access-pim-view">
+                    <div class="glass-header"><div class="glass-title"><h2>Privileged Identity Management (PIM / PAM)</h2><p>Control IAM-04: Strict monitoring of root/admin credentials and multi-person rule.</p></div></div>
+                    <table class="mac-table">
+                        <thead><tr><th>High Privileged Role</th><th>Custodian Identity</th><th>MFA Type</th><th>Session Max</th><th>Hardware Token Bound</th></tr></thead>
+                        <tbody>
+                            <tr><td>AWS Root Org Account</td><td>CISO / Head of Infra</td><td>Dual FIDO2 YubiKey</td><td>1 Hour</td><td><span class="badge-pill badge-green">Yes (Hardware)</span></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="sub-view" id="access-logs-view">
+                    <div class="glass-header"><div class="glass-title"><h2>IAM Access & Elevation Logs</h2><p>Immutable audit stream of authentication and privileged requests.</p></div></div>
+                    <div style="background: rgba(0,0,0,0.4); border: 1px solid var(--border-color); border-radius: 12px; padding: 16px; font-family: monospace; font-size: 0.8rem; color: #94a3b8; max-height: 400px; overflow-y: auto;">
+                        <div>[2026-09-13T10:14:02Z] OKTA_SSO_SUCCESS: admin@scero.com (MFA_VERIFIED_FIDO2)</div>
+                        <div>[2026-09-13T09:44:19Z] AWS_ASSUME_ROLE: elena.r@scero.com assumed Role/SecurityAuditor</div>
+                    </div>
+                </div>
+
+                <div class="sub-view" id="access-removal-view">
+                    <div class="glass-header"><div class="glass-title"><h2>Immediate Access Removal & Deprovisioning</h2><p>Control IAM-02: Instant global token kill switch for transfers or terminations.</p></div></div>
+                    <div class="glass-card" style="margin-bottom: 20px;">
+                        <h4 style="color: #f87171; margin-bottom: 6px;">Global Revocation Trigger</h4>
+                        <p style="font-size: 0.85rem; color: #94a3b8; margin-bottom: 14px;">Instantly terminates all active Okta, AWS SSO, GitHub, and Google Workspace sessions for an identifier.</p>
+                        <div style="display: flex; gap: 12px; max-width: 500px;">
+                            <input type="email" id="revocation-target-email" placeholder="user@scero.com" style="flex: 1; background: #020617; border: 1px solid var(--border-color); border-radius: 8px; padding: 8px 12px; color: white;">
+                            <button class="btn-primary" style="background: #ef4444;" onclick="triggerGlobalRevocation()"><i data-lucide="zap" style="width: 14px;"></i> Revoke All Access</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="sub-view" id="access-policy-view">
+                    <div class="glass-header"><div class="glass-title"><h2>Access Management Policy</h2><p>RBAC, Passwordless MFA, and Privileged Session rules.</p></div></div>
+                    <div id="access-policies-container"></div>
+                </div>
+
+                <div class="sub-view" id="access-compliance-view">
+                    <div class="glass-header"><div class="glass-title"><h2>Access Management Compliance Dashboard</h2><p>Control monitoring for IAM-01 through IAM-04.</p></div></div>
+                    <table class="mac-table" id="access-compliance-table">
+                        <thead><tr><th>Control ID</th><th>Control Name</th><th>Frameworks</th><th>Status</th></tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+
+                <!-- BACKUPS SUB-VIEWS -->
+                <div class="sub-view" id="backups-config-view">
+                    <div class="glass-header">
+                        <div class="glass-title">
+                            <h2>Enterprise Backup Configurations</h2>
+                            <p>Control BCP-01: Automated immutable snapshot schedules, encryption at rest, and retention locks.</p>
+                        </div>
+                        <button class="btn-primary" onclick="alert('Snapshot job triggered successfully!')">+ Trigger Manual Snapshot</button>
+                    </div>
+                    <table class="mac-table">
+                        <thead><tr><th>Target Database / Volume</th><th>Frequency</th><th>Retention Lock</th><th>Storage Tier</th><th>Encryption</th><th>Status</th></tr></thead>
+                        <tbody>
+                            <tr><td>Production PostgreSQL Cluster</td><td>Continuous WAL + Hourly</td><td>30 Days Immutable (WORM)</td><td>AWS S3 Glacier Instant</td><td>AES-256 (KMS)</td><td><span class="status-pill success">Operational</span></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="sub-view" id="backups-logs-view">
+                    <div class="glass-header"><div class="glass-title"><h2>Backup Execution & Restore Test Logs</h2><p>Control BCP-02: Periodic automated non-production disaster recovery validation.</p></div></div>
+                    <table class="mac-table">
+                        <thead><tr><th>Date</th><th>Job ID</th><th>Type</th><th>Size</th><th>RTO Achieved</th><th>Restore Test Result</th></tr></thead>
+                        <tbody>
+                            <tr><td>Today 04:00 AM</td><td>JOB-BCP-9921</td><td>Scheduled Full</td><td>4.2 TB</td><td>N/A</td><td><span class="badge-pill badge-green">Successful</span></td></tr>
+                            <tr><td>2026-09-01</td><td>RESTORE-DRILL-03</td><td>Table Restore Drill</td><td>850 GB</td><td>24 min (SLA &lt; 2hr)</td><td><span class="status-pill success">Clean Verification</span></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="sub-view" id="backups-policy-view">
+                    <div class="glass-header"><div class="glass-title"><h2>Backup & Disaster Recovery Policy</h2><p>Formal criteria for RPO (1 hour) and RTO (4 hours).</p></div></div>
+                    <div id="backups-policies-container"></div>
+                </div>
+
+                <div class="sub-view" id="backups-compliance-view">
+                    <div class="glass-header"><div class="glass-title"><h2>Backup Compliance Dashboard</h2><p>Control validation for continuous availability criteria.</p></div></div>
+                    <table class="mac-table" id="backups-compliance-table">
+                        <thead><tr><th>Control ID</th><th>Description</th><th>Frameworks</th><th>Status</th></tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+
+                <!-- BASELINE CONFIGURATIONS SUB-VIEWS -->
+                <div class="sub-view" id="baseline-devices-view">
+                    <div class="glass-header">
+                        <div class="glass-title">
+                            <h2>Device Baseline Configurations (CIS Level 1)</h2>
+                            <p>Control CFG-01: Unified hardening for macOS, Windows, and Linux endpoints.</p>
+                        </div>
+                    </div>
+                    <table class="mac-table">
+                        <thead><tr><th>Configuration Rule</th><th>Standard</th><th>Enforcement Tool</th><th>Fleet Compliance</th></tr></thead>
+                        <tbody>
+                            <tr><td>Full Disk Encryption</td><td>AES-256 FileVault 2 / BitLocker</td><td>Jamf Pro / Intune MDM</td><td><span class="status-pill success">100% Enforced</span></td></tr>
+                            <tr><td>Screen Lock Timeout (&lt;= 5 mins)</td><td>CIS Benchmark 2.3.1</td><td>MDM Configuration Profile</td><td><span class="status-pill success">100% Enforced</span></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="sub-view" id="baseline-software-view">
+                    <div class="glass-header"><div class="glass-title"><h2>Software & Container Hardening Baselines</h2><p>Control CFG-02: Approved application whitelisting and container base images.</p></div></div>
+                    <table class="mac-table">
+                        <thead><tr><th>Software Profile</th><th>Registry / Source</th><th>Vulnerability Gate</th><th>Status</th></tr></thead>
+                        <tbody>
+                            <tr><td>scero-node-base:alpine</td><td>Internal ECR (Signed via Cosign)</td><td>0 Critical / 0 High CVEs</td><td><span class="badge-pill badge-green">Approved Golden Image</span></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="sub-view" id="baseline-cloud-view">
+                    <div class="glass-header"><div class="glass-title"><h2>Cloud Infrastructure Baselines (IaC)</h2><p>Control CFG-03: Terraform Sentinel and AWS Security Hub CIS Benchmarks.</p></div></div>
+                    <table class="mac-table">
+                        <thead><tr><th>Rule Identifier</th><th>Cloud Provider</th><th>Policy Gate</th><th>Exceptions</th></tr></thead>
+                        <tbody>
+                            <tr><td>S3_BUCKET_PUBLIC_READ_PROHIBITED</td><td>AWS Multi-Region</td><td>Terraform Sentinel Block</td><td><span class="status-pill success">0 Exceptions</span></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="sub-view" id="baseline-policy-view">
+                    <div class="glass-header"><div class="glass-title"><h2>Baseline Configuration Policy</h2><p>Security hardening standards across all corporate technological assets.</p></div></div>
+                    <div id="baseline-policies-container"></div>
+                </div>
+
+                <div class="sub-view" id="baseline-compliance-view">
+                    <div class="glass-header"><div class="glass-title"><h2>Baseline Compliance Dashboard</h2><p>Continuous validation of configuration baselines.</p></div></div>
+                    <table class="mac-table" id="baseline-compliance-table">
+                        <thead><tr><th>Control ID</th><th>Description</th><th>Frameworks</th><th>Status</th></tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+
+                <!-- VENDOR MANAGEMENT SUB-VIEWS -->
+                <div class="sub-view" id="vendor-registry-view">
+                    <div class="glass-header">
+                        <div class="glass-title">
+                            <h2>Vendor Inventory Directory (Library)</h2>
+                            <p>Active third-party service providers, risk classifications, and SOC 2 Type II validation dates.</p>
+                        </div>
+                        <button class="btn-primary" onclick="activateStage('vendor', 0); switchSubView('vendor-workflow-view', document.querySelectorAll('#vendor-subapps .sub-app-item')[1]);">+ Add New Vendor</button>
+                    </div>
+                    <table class="mac-table">
+                        <thead><tr><th>Vendor Code</th><th>Name</th><th>Category</th><th>Tier</th><th>SOC 2 Status</th><th>Last Validated</th></tr></thead>
+                        <tbody>
+                            <tr><td>VND-001</td><td><strong>Amazon Web Services</strong></td><td>Infrastructure</td><td><span class="badge-pill badge-red">Critical</span></td><td><span class="badge-pill badge-green">SOC 2 Type II</span></td><td>2026-08-10</td></tr>
+                            <tr><td>VND-002</td><td><strong>HireRight</strong></td><td>HR Screening</td><td><span class="badge-pill badge-orange">High</span></td><td><span class="badge-pill badge-green">SOC 2 Type II</span></td><td>2026-07-15</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="sub-view" id="vendor-workflow-view">
+                    <div class="pipeline-layout">
+                        <div class="pipeline-drawer">
+                            <div class="drawer-header">
+                                <h2>Vendor Onboarding Flow</h2>
+                                <p>Third-Party VRM Controls</p>
+                            </div>
+                            <ul class="pipeline-steps-list">
+                                <li class="step-node active" onclick="activateStage('vendor', 0)"><div><span class="step-badge">VRM-01</span></div><div class="step-info"><h4>Vendor Profile & Tier</h4><p>Criticality & Data Risk</p></div></li>
+                                <li class="step-node" onclick="activateStage('vendor', 1)"><div><span class="step-badge">VRM-02</span></div><div class="step-info"><h4>SOC 2 Report Intake</h4><p>Audit report verification</p></div></li>
+                                <li class="step-node" onclick="activateStage('vendor', 2)"><div><span class="step-badge">VRM-03</span></div><div class="step-info"><h4>Vendor NDA & DPA</h4><p>Data protection signing</p></div></li>
+                                <li class="step-node" onclick="activateStage('vendor', 3)"><div><span class="step-badge">VRM-04</span></div><div class="step-info"><h4>Access & MFA Lock</h4><p>Timed federated access</p></div></li>
+                                <li class="step-node" onclick="activateStage('vendor', 4)"><div><span class="step-badge">VRM-05</span></div><div class="step-info"><h4>Deprovisioning Protocol</h4><p>Contract end exit criteria</p></div></li>
+                            </ul>
+                        </div>
+
+                        <div class="glass-card">
+                            <div class="panel-stage active" id="vendor-stage-0">
+                                <div class="glass-header"><div class="glass-title"><h2>Vendor Profile & Criticality Assessment</h2><p>VRM Control VRM-01 (SOC 2: CC9.2, ISO: A.5.19)</p></div><span class="status-pill info">Step 1 of 5</span></div>
+                                <div class="form-grid">
+                                    <div class="input-group"><label>Vendor Entity Name</label><div class="input-wrapper"><i data-lucide="building"></i><input type="text" value="Datadog Cloud Monitoring"></div></div>
+                                    <div class="input-group"><label>Assigned Risk Tier</label><div class="input-wrapper"><i data-lucide="shield"></i><select><option>Tier 1 — Critical (Processes Customer PII)</option><option>Tier 2 — High</option></select></div></div>
+                                </div>
+                                <div style="margin-top: 24px; display: flex; justify-content: flex-end;"><button class="btn-primary" onclick="activateStage('vendor', 1)">Request SOC 2 Evidence <i data-lucide="arrow-right" style="width: 16px;"></i></button></div>
+                            </div>
+                            <div class="panel-stage" id="vendor-stage-1">
+                                <div class="glass-header"><div class="glass-title"><h2>SOC 2 Type II Report Analysis</h2><p>VRM Control VRM-02 (SOC 2: CC9.2, ISO: A.5.20)</p></div><span class="status-pill success">Verified</span></div>
+                                <p style="font-size: 0.85rem; color: #94a3b8; margin-bottom: 18px;">Independent CPA Audit Report verified: Unqualified clean opinion without material exceptions.</p>
+                                <button class="btn-primary" onclick="activateStage('vendor', 2)">Approve Audit Package</button>
+                            </div>
+                            <div class="panel-stage" id="vendor-stage-2">
+                                <div class="glass-header"><div class="glass-title"><h2>Vendor NDA & DPA Signing</h2><p>VRM Control VRM-03 (SOC 2: CC6.3, ISO: A.5.21)</p></div></div>
+                                <button class="btn-primary" onclick="activateStage('vendor', 3)">Proceed to Federated Access</button>
+                            </div>
+                            <div class="panel-stage" id="vendor-stage-3">
+                                <div class="glass-header"><div class="glass-title"><h2>MFA Enforcement & Timed Access</h2><p>VRM Control VRM-04 (SOC 2: CC6.1, ISO: A.5.21)</p></div><span class="status-pill success">Enforced</span></div>
+                                <button class="btn-primary" onclick="activateStage('vendor', 4)">Complete VRM Intake</button>
+                            </div>
+                            <div class="panel-stage" id="vendor-stage-4">
+                                <div class="glass-header"><div class="glass-title"><h2>Vendor Offboarding & De-Provisioning Protocol</h2><p>VRM Control VRM-05 (SOC 2: CC6.5, ISO: A.5.22)</p></div><span class="status-pill success">Configured</span></div>
+                                <button class="btn-primary" style="background: #10b981;" onclick="alert('Vendor Approved & Added to Inventory')">Finish & Save Vendor Entry</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="sub-view" id="vendor-reviews-view">
+                    <div class="glass-header"><div class="glass-title"><h2>Annual Vendor Security Reviews Status</h2><p>Control VRM-02: Tracking expiration of annual SOC 2 reports.</p></div></div>
+                    <table class="mac-table">
+                        <thead><tr><th>Vendor Name</th><th>Tier</th><th>Last Review</th><th>Next Review Due</th><th>Status</th></tr></thead>
+                        <tbody>
+                            <tr><td>Amazon Web Services</td><td>Tier 1</td><td>2025-10-15</td><td>2026-10-15</td><td><span class="status-pill success">Current</span></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="sub-view" id="vendor-offboarding-view">
+                    <div class="glass-header"><div class="glass-title"><h2>Vendor Termination & Offboarding</h2><p>Control VRM-05: Revocation of API keys, federated tokens, and receipt of Certificate of Destruction.</p></div></div>
+                    <table class="mac-table">
+                        <thead><tr><th>Vendor</th><th>Termination Date</th><th>API Tokens Destroyed</th><th>Data Destruction Attestation</th><th>Action</th></tr></thead>
+                        <tbody>
+                            <tr><td>Legacy Analytics Provider</td><td>2026-01-31</td><td><span class="status-pill success">Revoked</span></td><td><span class="status-pill success">Received & Logged</span></td><td><button class="btn-secondary" onclick="alert('Archived in Vendor Offboarding Vault')">View Certificate</button></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="sub-view" id="vendor-policy-view">
+                    <div class="glass-header"><div class="glass-title"><h2>Third-Party Vendor Risk Management Policies</h2><p>Policies for vendor procurement, SLA review, and access revocation.</p></div><button class="btn-primary" onclick="openPolicyConfigModal('POL-VRM-01')"><i data-lucide="sliders" style="width: 14px;"></i> Configure Vendor Policies</button></div>
+                    <div id="vendor-policies-container"></div>
+                </div>
+
+                <div class="sub-view" id="vendor-compliance-view">
+                    <div class="glass-header"><div class="glass-title"><h2>Vendor Compliance Dashboard</h2><p>Real-time tracking of vendor SOC 2 collection and access security.</p></div></div>
+                    <table class="mac-table" id="vendor-compliance-table">
+                        <thead><tr><th>Control ID</th><th>Control Description</th><th>Frameworks</th><th>Status</th></tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+
+                <!-- COMPLIANCE CALENDAR VIEW -->
+                <div class="sub-view" id="calendar-view">
+                    <div class="glass-header">
+                        <div class="glass-title">
+                            <h2>Continuous Compliance Control Calendar</h2>
+                            <p>Upcoming recurring audits, evidence gathering windows, and automated control reminders.</p>
+                        </div>
+                        <button class="btn-primary" onclick="openAddCalendarControlModal()">+ Add Calendar Control</button>
+                    </div>
+                    <table class="mac-table" id="compliance-calendar-table">
+                        <thead><tr><th>Due Date</th><th>Control ID</th><th>Title & Scope</th><th>Cadence</th><th>Assignee</th><th>Status</th></tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+
+                <!-- PRIVACY VIEWS -->
+                <div class="sub-view" id="privacy-dsar-view">
+                    <div class="glass-header"><div class="glass-title"><h2>Data Subject Access Request (DSAR) Portal</h2><p>Control PRV-02: Automated intake, identity validation, and data export/deletion orchestration.</p></div></div>
+                    <table class="mac-table">
+                        <thead><tr><th>Ticket ID</th><th>Subject Email</th><th>Request Type</th><th>Received Date</th><th>Statutory SLA</th><th>Status</th></tr></thead>
+                        <tbody>
+                            <tr><td>DSAR-2026-09</td><td>user.privacy@example.com</td><td>Right to Erasure (Delete)</td><td>2026-09-02</td><td>30 Days</td><td><span class="status-pill success">Verified & Purged</span></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="sub-view" id="privacy-policy-view">
+                    <div class="glass-header"><div class="glass-title"><h2>Enterprise Data Privacy Policy</h2><p>Formal policies for data minimization, consent, and international transfers.</p></div></div>
+                    <div id="privacy-policies-container"></div>
+                </div>
+
+                <div class="sub-view" id="privacy-compliance-view">
+                    <div class="glass-header">
+                        <div class="glass-title">
+                            <h2>Data Privacy & Regulatory Compliance Dashboard</h2>
+                            <p>Continuous monitoring of GDPR, CCPA, and DPDPA compliance metrics.</p>
+                        </div>
+                    </div>
+                    <table class="mac-table" id="privacy-compliance-table">
+                        <thead><tr><th>Control ID</th><th>Control Name</th><th>Regulatory Mandate</th><th>Status</th></tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+
+                <!-- CUSTOMER MANAGEMENT VIEWS -->
+                <div class="sub-view" id="customer-onboarding-view">
+                    <div class="glass-header">
+                        <div class="glass-title">
+                            <h2>Customer Security Onboarding Pipeline</h2>
+                            <p>Control CST-01: Multi-tenant tenant isolation, cryptographic key assignment, and DPA execution.</p>
+                        </div>
+                        <button class="btn-primary" onclick="alert('Initiated customer tenant provisioning')">+ Onboard Enterprise Customer</button>
+                    </div>
+                    <table class="mac-table">
+                        <thead><tr><th>Customer Entity</th><th>Tier</th><th>KMS Key Dedicated</th><th>Executed DPA</th><th>Tenant Isolation State</th></tr></thead>
+                        <tbody>
+                            <tr><td>Acme Global Financial</td><td>Enterprise Dedicated</td><td><span class="badge-pill badge-green">Dedicated AWS KMS</span></td><td><span class="status-pill success">Executed</span></td><td><span class="status-pill success">Isolated VPC</span></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="sub-view" id="customer-offboarding-view">
+                    <div class="glass-header"><div class="glass-title"><h2>Customer Contract Termination & Data Purge</h2><p>Control CST-02: Cryptographic erasure of customer schemas and delivery of certificate of destruction.</p></div></div>
+                    <table class="mac-table">
+                        <thead><tr><th>Customer</th><th>Contract End Date</th><th>Data Export Provided</th><th>Cryptographic Key Destroyed</th><th>Destruction Sign-off</th></tr></thead>
+                        <tbody>
+                            <tr><td>Vertex Ventures</td><td>2026-03-01</td><td><span class="status-pill success">Delivered S3</span></td><td><span class="status-pill success">KMS Disabled</span></td><td><span class="badge-pill badge-green">Certified</span></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="sub-view" id="customer-policy-view">
+                    <div class="glass-header"><div class="glass-title"><h2>Customer Data Security & Isolation Policy</h2><p>Formal multi-tenancy and data isolation standards.</p></div></div>
+                    <div id="customer-policies-container"></div>
+                </div>
+
+                <div class="sub-view" id="customer-compliance-view">
+                    <div class="glass-header"><div class="glass-title"><h2>Customer Management Compliance Dashboard</h2><p>Compliance validation for multi-tenant and customer lifecycle controls.</p></div></div>
+                    <table class="mac-table" id="customer-compliance-table">
+                        <thead><tr><th>Control ID</th><th>Control Objective</th><th>Frameworks</th><th>Status</th></tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+
+                <!-- RISK VIEWS -->
+                <div class="sub-view" id="risk-register-view">
+                    <div class="glass-header"><div class="glass-title"><h2>Enterprise Risk Register Matrix</h2><p>Threat landscape analysis, inherent risk calculations, and compensating controls.</p></div><button class="btn-primary" onclick="alert('Log Risk Modal Opened')">+ Log New Risk</button></div>
+                    <table class="mac-table">
+                        <thead><tr><th>Risk ID</th><th>Description</th><th>Likelihood</th><th>Impact</th><th>Inherent Level</th><th>Compensating Controls</th></tr></thead>
+                        <tbody>
+                            <tr><td>RSK-01</td><td>Vendor API unauthorized data breach</td><td>Low</td><td>Critical</td><td><span class="badge-pill badge-red">High</span></td><td>VRM-01, VRM-04</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="sub-view" id="risk-controls-view">
+                    <div class="glass-header"><div class="glass-title"><h2>Master Internal Controls Catalog</h2><p>Continuous inventory of technical and administrative internal controls.</p></div></div>
+                    <table class="mac-table">
+                        <thead><tr><th>Control Code</th><th>Category</th><th>Operational Domain</th><th>Frequency</th><th>Status</th></tr></thead>
+                        <tbody>
+                            <tr><td>CTL-HR-01</td><td>Administrative</td><td>Human Resources</td><td>Continuous Automated</td><td><span class="badge-pill badge-green">Effective</span></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="sub-view" id="risk-framework-view">
+                    <div class="glass-header"><div class="glass-title"><h2>Framework Cross-Walk Mapping Engine</h2><p>Relational matrix mapping internal controls across SOC 2, ISO 27001:2022, and NIST CSF.</p></div></div>
+                    <table class="mac-table">
+                        <thead><tr><th>Internal Control ID</th><th>SOC 2 Trust Criteria</th><th>ISO 27001:2022 Annex A</th><th>NIST CSF Category</th></tr></thead>
+                        <tbody>
+                            <tr><td>HR-01 (Intake)</td><td>CC6.1 (Access Mgmt)</td><td>A.5.18 (Access Rights)</td><td>PR.AC-1</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- GENERIC CONSOLES (ASSETS, MDM, LOGS, VULN, SNOW) -->
+                <div class="sub-view" id="generic-console-view">
+                    <div class="glass-header"><div class="glass-title"><h2 id="gen-module-title">Module Console</h2><p id="gen-module-desc">Operational workspace.</p></div></div>
+                    <div id="gen-module-content"></div>
+                </div>
+
+                <div class="sub-view" id="generic-policy-view">
+                    <div class="glass-header"><div class="glass-title"><h2>Applicable Security Policies</h2><p>Module-specific compliance policies.</p></div><button class="btn-primary" onclick="openPolicyConfigModal('GENERIC')"><i data-lucide="sliders" style="width: 14px;"></i> Configure</button></div>
+                    <div id="generic-policies-container"></div>
+                </div>
+
+                <div class="sub-view" id="generic-compliance-view">
+                    <div class="glass-header"><div class="glass-title"><h2>Module Compliance Dashboard</h2><p>Continuous audit tracking for current operational domain.</p></div></div>
+                    <table class="mac-table" id="generic-compliance-table">
+                        <thead><tr><th>Control Code</th><th>Description</th><th>Frameworks</th><th>Audit Status</th></tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- 5. MODAL: DYNAMIC POLICY CONFIGURATION WITH ENABLE/DISABLE CONTROLS & FRAMEWORK MAPPING -->
+    <div class="modal-overlay" id="policy-config-modal-overlay">
+        <div class="config-modal">
+            <div class="glass-header" style="padding: 18px 24px; border-bottom: 1px solid var(--border-color);">
+                <div class="glass-title">
+                    <h2 id="modal-policy-title">Configure Policy &amp; Controls Matrix</h2>
+                    <p>Enable/Disable controls, customize clauses, and verify multi-framework mappings.</p>
+                </div>
+                <button class="home-btn" onclick="closePolicyConfigModal()"><i data-lucide="x" style="width: 14px;"></i> Close</button>
+            </div>
+            <div class="config-body">
+                <table class="mac-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 45%;">Requirement & Clause</th>
+                            <th style="width: 35%;">Framework Mapping (SOC 2, ISO, NIST)</th>
+                            <th style="width: 20%; text-align: center;">Configuration State</th>
+                        </tr>
+                    </thead>
+                    <tbody id="modal-controls-tbody"></tbody>
+                </table>
+            </div>
+            <div style="padding: 16px 24px; border-top: 1px solid var(--border-color); display: flex; justify-content: space-between; background: rgba(0,0,0,0.3); align-items: center;">
+                <span style="font-size: 0.78rem; color: #94a3b8;">Control changes immediately regenerate official policy documents and live audit states.</span>
+                <button class="btn-primary" onclick="savePolicyConfig()">Save &amp; Apply Configurations</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 6. MODAL: DYNAMIC POLICY DOCUMENT VIEWER (REGENERATES BASED ON CONFIGURATION) -->
+    <div class="modal-overlay" id="policy-document-modal-overlay">
+        <div class="doc-modal">
+            <div class="glass-header" style="padding: 18px 28px; border-bottom: 1px solid var(--border-color); background: rgba(15, 23, 42, 0.8);">
+                <div style="display: flex; align-items: center; gap: 12px;">
+                    <i data-lucide="file-text" style="width: 24px; height: 24px; color: #38bdf8;"></i>
+                    <div>
+                        <h2 id="doc-modal-header-title" style="font-size: 1.1rem; color: #f8fafc; font-weight: 700;">Executive Policy Document</h2>
+                        <p style="font-size: 0.75rem; color: #94a3b8;">Dynamic Compliance Document (Auditor Validated)</p>
+                    </div>
+                </div>
+                <div style="display: flex; gap: 10px;">
+                    <button class="btn-secondary" onclick="openConfigFromDoc()">
+                        <i data-lucide="sliders" style="width: 14px;"></i> Configure Controls
+                    </button>
+                    <button class="home-btn" onclick="closePolicyDocumentModal()">
+                        <i data-lucide="x" style="width: 14px;"></i> Close Document
+                    </button>
+                </div>
+            </div>
+            <div class="doc-body">
+                <div class="doc-sheet" id="doc-sheet-content"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 7. MODAL: ADD COMPLIANCE CALENDAR CONTROL -->
+    <div class="modal-overlay" id="calendar-modal-overlay">
+        <div class="config-modal" style="width: 580px;">
+            <div class="glass-header" style="padding: 18px 24px; border-bottom: 1px solid var(--border-color);">
+                <div class="glass-title">
+                    <h2>Schedule Compliance Calendar Control</h2>
+                    <p>Add an audit recurring checkpoint with assigned ownership.</p>
+                </div>
+                <button class="home-btn" onclick="closeAddCalendarControlModal()"><i data-lucide="x" style="width: 14px;"></i></button>
+            </div>
+            <div class="config-body" style="padding: 20px 24px;">
+                <div style="display:flex; flex-direction:column; gap: 14px;">
+                    <div class="input-group"><label>Control Code</label><input type="text" id="new-cal-code" placeholder="e.g. CTL-UAR-Q2"></div>
+                    <div class="input-group"><label>Task / Control Title</label><input type="text" id="new-cal-title" placeholder="e.g. Conduct Q2 Privileged Access Review"></div>
+                    <div class="input-group"><label>Due Date</label><input type="date" id="new-cal-date" value="2026-09-30"></div>
+                    <div class="input-group"><label>Cadence</label><select id="new-cal-cadence"><option>Quarterly</option><option>Monthly</option><option>Annual</option></select></div>
+                    <div class="input-group"><label>Owner / Assignee</label><input type="text" id="new-cal-assignee" value="Marcus Vance"></div>
+                </div>
+            </div>
+            <div style="padding: 16px 24px; border-top: 1px solid var(--border-color); display: flex; justify-content: flex-end; gap: 10px;">
+                <button class="btn-secondary" onclick="closeAddCalendarControlModal()">Cancel</button>
+                <button class="btn-primary" onclick="saveNewCalendarControl()">Save to Schedule</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- JAVASCRIPT STATE ENGINE & REACTIVE LOGIC -->
+    <script>
+        const EMPLOYEES_DATA = [
+            { id: "EMP-001", name: "Sarah Connor", email: "sarah.c@scero.com", role: "Chief Executive Officer (CEO)", managerId: null, hireDate: "2024-01-15" },
+            { id: "EMP-002", name: "Elena Rostova", email: "elena.r@scero.com", role: "Chief Information Security Officer (CISO)", managerId: "EMP-001", hireDate: "2024-03-01" },
+            { id: "EMP-003", name: "Marcus Vance", email: "marcus.v@scero.com", role: "VP of People Operations", managerId: "EMP-001", hireDate: "2024-04-10" },
+            { id: "EMP-004", name: "Alex Morgan", email: "alex.m@scero.com", role: "Lead System Architect", managerId: "EMP-002", hireDate: "2024-06-20" },
+            { id: "EMP-005", name: "David Chen", email: "david.c@scero.com", role: "Principal Cloud Engineer", managerId: "EMP-004", hireDate: "2025-01-10" },
+            { id: "EMP-006", name: "Aria Montgomery", email: "aria.m@scero.com", role: "HR Compliance Specialist", managerId: "EMP-003", hireDate: "2025-02-15" }
+        ];
+
+        let TRAINING_RECORDS = [
+            { empId: "EMP-001", name: "Sarah Connor", course: "SOC 2 Exec & Security Awareness", hireDate: "2024-01-15", assignedDate: "2026-01-15", dueDate: "2026-02-15", completionDate: "2026-01-20", status: "Compliant" },
+            { empId: "EMP-002", name: "Elena Rostova", course: "Advanced CISO Threat & Vulnerability", hireDate: "2024-03-01", assignedDate: "2026-03-01", dueDate: "2026-04-01", completionDate: "2026-03-05", status: "Compliant" },
+            { empId: "EMP-003", name: "Marcus Vance", course: "HR PII & Global Privacy Regulations", hireDate: "2024-04-10", assignedDate: "2026-04-10", dueDate: "2026-05-10", completionDate: "2026-04-12", status: "Compliant" },
+            { empId: "EMP-004", name: "Alex Morgan", course: "OWASP Top 10 & Secure SDLC Practices", hireDate: "2024-06-20", assignedDate: "2026-06-20", dueDate: "2026-07-20", completionDate: "2026-07-15", status: "Compliant" },
+            { empId: "EMP-005", name: "David Chen", course: "AWS Cloud IAM Least Privilege", hireDate: "2025-01-10", assignedDate: "2026-01-10", dueDate: "2026-02-10", completionDate: null, status: "Overdue" },
+            { empId: "EMP-006", name: "Aria Montgomery", course: "SOC 2 Security Awareness Induction", hireDate: "2025-02-15", assignedDate: "2026-02-15", dueDate: "2026-03-15", completionDate: null, status: "Pending" }
+        ];
+
+        let CALENDAR_CONTROLS = [
+            { date: "2026-09-30", code: "CTL-IAM-UAR", title: "Q3 Formal User Access Review (UAR)", cadence: "Quarterly", assignee: "Elena Rostova", status: "Upcoming" },
+            { date: "2026-10-15", code: "CTL-VRM-ANN", title: "AWS Annual SOC 2 Type II Intake", cadence: "Annual", assignee: "Marcus Vance", status: "Scheduled" }
+        ];
+
+        /* CENTRAL POLICIES WITH GRANULAR REQUIREMENTS, CONTROLS, AND MULTI-FRAMEWORK CROSSWALKS */
+        const POLICIES_DATA = [
+            {
+                id: "POL-HR-01",
+                module: "HR",
+                title: "HR Security & Personnel Lifecycle Policy",
+                desc: "Governs mandatory identity screening, employment contracts, background investigations, acceptable use, and immediate access revocation.",
+                version: "v3.2",
+                effectiveDate: "January 1, 2026",
+                owner: "VP of People & CISO",
+                scope: "All Employees, Executives & Contractors",
+                overviewText: "This organizational policy enforces operational and administrative safeguards for candidate screening, onboarding gates, continuous entitlement recertification, and strict termination de-provisioning SLAs.",
+                clauses: [
+                    {
+                        id: "HR-01",
+                        title: "1. Pre-Employment Identity Authentication & Screening",
+                        reqText: "All candidates seeking affiliation must provide primary source government identification and complete independent third-party background verification before accessing corporate infrastructure.",
+                        fw: ["SOC 2: CC6.1", "ISO 27001: A.5.18", "NIST CSF: PR.AC-1"],
+                        enabled: true
+                    },
+                    {
+                        id: "HR-02",
+                        title: "2. Confidentiality & Non-Disclosure Execution",
+                        reqText: "Formal offers of employment are legally contingent upon digital attestation and signing of standard non-disclosure agreements (NDAs) and proprietary data protection covenants.",
+                        fw: ["SOC 2: CC6.3", "ISO 27001: A.6.1", "NIST CSF: PR.PS-3"],
+                        enabled: true
+                    },
+                    {
+                        id: "HR-03",
+                        title: "3. Background Verification (BGV) Mandate",
+                        reqText: "Comprehensive criminal, educational, and past-employment screening must be verified by an accredited screening partner prior to Day-1 access authorization.",
+                        fw: ["SOC 2: CC1.1", "ISO 27001: A.5.11", "NIST CSF: PR.PS-2"],
+                        enabled: true
+                    },
+                    {
+                        id: "HR-04",
+                        title: "4. Day-1 HR Authorization Sign-off Gate",
+                        reqText: "HR operations must digitally certify all background documents and offer agreements prior to releasing IT provisioning tickets to Systems Engineering.",
+                        fw: ["SOC 2: CC6.1", "ISO 27001: A.5.15", "NIST CSF: PR.AC-2"],
+                        enabled: true
+                    },
+                    {
+                        id: "HR-05",
+                        title: "5. Mandatory Security LMS Induction",
+                        reqText: "New hires must complete corporate information security induction training within 14 calendar days of hire date.",
+                        fw: ["SOC 2: CC2.2", "ISO 27001: A.6.3", "NIST CSF: PR.AT-1"],
+                        enabled: true
+                    },
+                    {
+                        id: "HR-06",
+                        title: "6. Role Change Privilege Recertification",
+                        reqText: "Any internal promotion, transfer, or role transition triggers an immediate re-evaluation of RBAC entitlements to prevent privilege creep.",
+                        fw: ["SOC 2: CC6.3", "ISO 27001: A.5.18", "NIST CSF: PR.AC-6"],
+                        enabled: true
+                    },
+                    {
+                        id: "HR-07",
+                        title: "7. 24-Hour Access Revocation SLA upon Exit",
+                        reqText: "Upon separation or termination, all privileged tokens, corporate emails, and SSO profiles must be permanently de-provisioned within 24 hours of exit.",
+                        fw: ["SOC 2: CC6.5", "ISO 27001: A.5.18", "NIST CSF: PR.PS-4"],
+                        enabled: true
+                    }
+                ]
+            },
+            {
+                id: "POL-TRN-01",
+                module: "TRAIN",
+                title: "Employee Security Training & Education Policy",
+                desc: "Mandates security awareness induction at onboarding, annual recurring certifications based on hire date, and role-specific curricula.",
+                version: "v2.1",
+                effectiveDate: "January 10, 2026",
+                owner: "CISO & HR Lead",
+                scope: "All Active Personnel & Contractors",
+                overviewText: "Establishes institutional training baselines to protect intellectual property, prevent social engineering breaches, and satisfy annual regulatory audit demands.",
+                clauses: [
+                    {
+                        id: "TRN-01",
+                        title: "1. Annual Security Awareness & Phishing Defense",
+                        reqText: "All personnel must complete annual security awareness training and participate in randomized monthly phishing simulation exercises.",
+                        fw: ["SOC 2: CC2.2", "ISO 27001: A.6.3", "NIST CSF: PR.AT-1"],
+                        enabled: true
+                    },
+                    {
+                        id: "TRN-02",
+                        title: "2. Role-Based Secure Engineering Curriculum",
+                        reqText: "Engineers and infrastructure custodians must pass specialized OWASP Top 10, container isolation, and secure coding modules annually.",
+                        fw: ["SOC 2: CC2.2", "ISO 27001: A.6.3", "NIST CSF: PR.AT-2"],
+                        enabled: true
+                    },
+                    {
+                        id: "TRN-03",
+                        title: "3. Annual Corporate Policy Re-Attestation",
+                        reqText: "Employees must digitally re-attest to Acceptable Use, Remote Work Security, and Code of Ethics policies annually on their hire anniversary.",
+                        fw: ["SOC 2: CC2.3", "ISO 27001: A.5.1", "NIST CSF: PR.PL-4"],
+                        enabled: true
+                    }
+                ]
+            },
+            {
+                id: "POL-IAM-01",
+                module: "IAM",
+                title: "Access Management & Least Privilege Policy",
+                desc: "Governs Role-Based Access Control (RBAC), passwordless MFA, quarterly user access reviews, and high-privilege credentials.",
+                version: "v3.0",
+                effectiveDate: "February 1, 2026",
+                owner: "Identity Architect & Head of SecOps",
+                scope: "All Identity Providers, AWS IAM, GitHub & SaaS Systems",
+                overviewText: "Mandates zero-trust access architecture, hardware security key multi-factor authentication, and quarterly access attestation.",
+                clauses: [
+                    {
+                        id: "IAM-01",
+                        title: "1. Ticket-Backed Access Approvals & Least Privilege",
+                        reqText: "System privileges are provisioned solely based on verified business need with documented department head sign-off.",
+                        fw: ["SOC 2: CC6.1", "ISO 27001: A.5.15", "NIST CSF: PR.AC-4"],
+                        enabled: true
+                    },
+                    {
+                        id: "IAM-02",
+                        title: "2. Quarterly User Access Reviews (UAR)",
+                        reqText: "System owners must formally certify user rosters every 90 days and revoke obsolete privileges within 48 hours of review.",
+                        fw: ["SOC 2: CC6.3", "ISO 27001: A.5.18", "NIST CSF: PR.AC-6"],
+                        enabled: true
+                    },
+                    {
+                        id: "IAM-03",
+                        title: "3. High-Privilege Account Management (PIM/PAM)",
+                        reqText: "Root and administrator accounts must be bound to hardware FIDO2 YubiKeys with session lifespans locked to 1 hour maximum.",
+                        fw: ["SOC 2: CC6.2", "ISO 27001: A.8.2", "NIST CSF: IA-2"],
+                        enabled: true
+                    },
+                    {
+                        id: "IAM-04",
+                        title: "4. Rapid Deprovisioning & Global Token Revocation",
+                        reqText: "Terminated accounts must undergo automated global token revocation to instantly kill sessions across cloud providers and SSO gateways.",
+                        fw: ["SOC 2: CC6.5", "ISO 27001: A.5.18", "NIST CSF: PR.PS-4"],
+                        enabled: true
+                    }
+                ]
+            },
+            {
+                id: "POL-VRM-01",
+                module: "VRM",
+                title: "Third-Party Vendor Risk Management Policy",
+                desc: "Establishes mandatory due diligence, SOC 2 Type II audit collection, Data Protection Agreements (DPA), and external connection controls.",
+                version: "v2.8",
+                effectiveDate: "March 15, 2026",
+                owner: "Vendor Risk Officer & Legal Counsel",
+                scope: "All SaaS Providers, Subprocessors & Cloud Vendors",
+                overviewText: "Enforces systematic assessment, formal SOC 2 verification, timed access, and formal exit de-provisioning for all vendors.",
+                clauses: [
+                    {
+                        id: "VRM-01",
+                        title: "1. Annual Vendor SOC 2 / ISO Report Intake",
+                        reqText: "Critical third-party vendors must furnish clean, unqualified SOC 2 Type II or ISO 27001 audit opinions annually.",
+                        fw: ["SOC 2: CC9.2", "ISO 27001: A.5.19", "NIST CSF: ID.SC-2"],
+                        enabled: true
+                    },
+                    {
+                        id: "VRM-02",
+                        title: "2. Data Protection Agreements (DPA) Execution",
+                        reqText: "No vendor may process production data without an executed DPA including Standard Contractual Clauses and strict breach notifications.",
+                        fw: ["SOC 2: CC6.3", "ISO 27001: A.5.21", "NIST CSF: PR.IP-1"],
+                        enabled: true
+                    },
+                    {
+                        id: "VRM-03",
+                        title: "3. Timed Vendor Federated Access & MFA",
+                        reqText: "External supplier access must route through corporate SSO with mandatory MFA, expiring automatically after 8 hours.",
+                        fw: ["SOC 2: CC6.1", "ISO 27001: A.5.21", "NIST CSF: PR.AC-3"],
+                        enabled: true
+                    },
+                    {
+                        id: "VRM-04",
+                        title: "4. Vendor Offboarding & Certificate of Destruction",
+                        reqText: "Upon contract expiration, vendors must purge corporate data and provide a formal digital Certificate of Destruction within 30 days.",
+                        fw: ["SOC 2: CC6.5", "ISO 27001: A.5.22", "NIST CSF: PR.PS-4"],
+                        enabled: true
+                    }
+                ]
+            },
+            {
+                id: "POL-BCP-01",
+                module: "BCP",
+                title: "Data Backup & Business Continuity Policy",
+                desc: "Enforces automated immutable backups, encryption at rest, tested disaster recovery restoration, and high availability.",
+                version: "v2.5",
+                effectiveDate: "January 15, 2026",
+                owner: "Head of Infrastructure & SRE",
+                scope: "Production Databases, File Stores & Core Repositories",
+                overviewText: "Mandates continuous data snapshot protection, write-once retention locks, and regular recovery drills.",
+                clauses: [
+                    {
+                        id: "BCP-01",
+                        title: "1. Automated Immutable Backup Schedules",
+                        reqText: "Production databases must maintain automated hourly snapshots locked in WORM immutable storage for a minimum 30-day retention window.",
+                        fw: ["SOC 2: A1.2", "ISO 27001: A.8.13", "NIST CSF: PR.IP-4"],
+                        enabled: true
+                    },
+                    {
+                        id: "BCP-02",
+                        title: "2. Periodic Disaster Recovery Restoration Testing",
+                        reqText: "Infrastructure teams must execute automated restoration drills biannually to prove Recovery Time Objective (RTO < 4 hrs).",
+                        fw: ["SOC 2: A1.3", "ISO 27001: A.8.14", "NIST CSF: RC.RP-1"],
+                        enabled: true
+                    }
+                ]
+            },
+            {
+                id: "POL-CFG-01",
+                module: "CFG",
+                title: "Baseline Configuration & Hardening Policy",
+                desc: "Standardizes CIS benchmark hardening for laptops, container images, and cloud infrastructure.",
+                version: "v2.2",
+                effectiveDate: "March 1, 2026",
+                owner: "Security Architecture Team",
+                scope: "All Workstations, Container Images & Cloud Workloads",
+                overviewText: "Defines minimum hardening baselines across endpoints, container registries, and cloud infrastructure.",
+                clauses: [
+                    {
+                        id: "CFG-01",
+                        title: "1. CIS Device Baseline Hardening via MDM",
+                        reqText: "All endpoint laptops must be enrolled in MDM enforcing full-disk AES-256 encryption, 5-minute screen locks, and automated patch delivery.",
+                        fw: ["SOC 2: CC6.6", "ISO 27001: A.8.9", "NIST CSF: PR.IP-1"],
+                        enabled: true
+                    },
+                    {
+                        id: "CFG-02",
+                        title: "2. Container Golden Image Hardening & Signing",
+                        reqText: "Containers deployed to production must originate from cryptographically signed golden images with zero critical CVEs.",
+                        fw: ["SOC 2: CC7.1", "ISO 27001: A.8.8", "NIST CSF: PR.DS-6"],
+                        enabled: true
+                    }
+                ]
+            },
+            {
+                id: "POL-PRV-01",
+                module: "PRV",
+                title: "Data Privacy & Regulatory Protection Policy",
+                desc: "Governs compliance with GDPR, CCPA, and global privacy frameworks including DSAR fulfillment.",
+                version: "v2.0",
+                effectiveDate: "January 1, 2026",
+                owner: "Data Protection Officer (DPO)",
+                scope: "All Customer PII & Analytics Data",
+                overviewText: "Guarantees data subject rights, transparent consent management, and data minimization across operations.",
+                clauses: [
+                    {
+                        id: "PRV-01",
+                        title: "1. Privacy by Design & DPIA Reviews",
+                        reqText: "Engineering teams must execute a Data Protection Impact Assessment for any architectural changes processing sensitive personal data.",
+                        fw: ["SOC 2: P1.1", "ISO 27001: A.5.34", "NIST CSF: ID.RA-1"],
+                        enabled: true
+                    },
+                    {
+                        id: "PRV-02",
+                        title: "2. Data Subject Access Request (DSAR) SLA",
+                        reqText: "Requests for data export or deletion under GDPR/CCPA must be authenticated and fulfilled within statutory 30-day limits.",
+                        fw: ["SOC 2: P4.2", "ISO 27001: A.5.34", "NIST CSF: PR.IP-7"],
+                        enabled: true
+                    }
+                ]
+            },
+            {
+                id: "POL-CST-01",
+                module: "CUST",
+                title: "Customer Security & Data Segregation Policy",
+                desc: "Governs multi-tenant data segregation, tenant onboarding security verification, and verified offboarding data purges.",
+                version: "v1.8",
+                effectiveDate: "February 15, 2026",
+                owner: "Customer Success & Security Ops",
+                scope: "All B2B Enterprise Tenants",
+                overviewText: "Assures customer confidential data is logically and cryptographically isolated throughout the customer lifecycle.",
+                clauses: [
+                    {
+                        id: "CST-01",
+                        title: "1. Multi-Tenant Data Segregation Verification",
+                        reqText: "Enterprise customer schemas must maintain logical database isolation or dedicated KMS envelope encryption keys.",
+                        fw: ["SOC 2: CC6.6", "ISO 27001: A.8.24", "NIST CSF: PR.DS-5"],
+                        enabled: true
+                    },
+                    {
+                        id: "CST-02",
+                        title: "2. Customer Offboarding & Data Destruction SLA",
+                        reqText: "Upon contract termination, customer datasets must be exported to customer ownership and purged from production backups within 30 days.",
+                        fw: ["SOC 2: CC6.5", "ISO 27001: A.8.10", "NIST CSF: PR.DS-3"],
+                        enabled: true
+                    }
+                ]
+            }
+        ];
+
+        let currentActiveRole = 'admin';
+        let currentViewingPolicyId = null;
+
+        window.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            renderAllPolicySections();
+            renderUnifiedControlsTable();
+            renderEmployeesDirectory();
+            renderOrgChart();
+            renderTrainingRecordsTable();
+            renderComplianceCalendar();
+            renderAllModuleComplianceTables();
+            updateLiveTicker();
+        });
+
+        function showToast(title, message, icon = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = 'toast-card';
+            toast.innerHTML = `
+                <i data-lucide="${icon}" style="width: 20px; height: 20px; color: #38bdf8;"></i>
+                <div>
+                    <div style="font-weight: 700; font-size: 0.84rem;">${title}</div>
+                    <div style="color: #94a3b8; font-size: 0.76rem; margin-top: 2px;">${message}</div>
+                </div>
+            `;
+            container.appendChild(toast);
+            lucide.createIcons();
+            setTimeout(() => {
+                toast.style.transition = 'all 0.3s ease';
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateX(50px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 5000);
+        }
+
+        function loginAs(role) {
+            currentActiveRole = role;
+            document.getElementById('login-screen').classList.add('authenticated');
+            if (role === 'auditor') {
+                openModule('External Auditor Compliance Console', 'unified-audit-subapps', 'unified-audit-view');
+                document.getElementById('auditor-mode-badge').style.display = 'inline-flex';
+                document.getElementById('audit-hub-title').innerText = "External Auditor Examination Console";
+                document.getElementById('submit-auditor-btn').style.display = 'none';
+            } else {
+                document.getElementById('launchpad-screen').classList.remove('hidden');
+            }
+        }
+
+        function openSubLaunchpad(launchpadId) {
+            document.querySelectorAll('.launchpad-container').forEach(c => c.classList.add('hidden'));
+            const target = document.getElementById(launchpadId);
+            if (target) target.classList.remove('hidden');
+        }
+
+        function backToMainLaunchpad() {
+            document.querySelectorAll('.launchpad-container').forEach(c => c.classList.add('hidden'));
+            document.getElementById('launchpad-screen').classList.remove('hidden');
+        }
+
+        function openSubAppDirect(appName, navGroupId, viewId) {
+            document.querySelectorAll('.launchpad-container').forEach(c => c.classList.add('hidden'));
+            openWorkspaceWindow(appName, navGroupId, viewId);
+        }
+
+        function openModule(appName, navId, defaultViewId) {
+            document.querySelectorAll('.launchpad-container').forEach(c => c.classList.add('hidden'));
+            openWorkspaceWindow(appName, navId, defaultViewId);
+        }
+
+        function openWorkspaceWindow(title, navGroupId, viewId) {
+            document.getElementById('app-window').classList.add('open');
+            document.getElementById('active-app-name').innerText = title;
+
+            document.querySelectorAll('.sub-nav-group').forEach(group => group.style.display = 'none');
+            const targetNav = document.getElementById(navGroupId);
+            if (targetNav) targetNav.style.display = 'block';
+
+            const matchingItem = Array.from(targetNav ? targetNav.children : []).find(child => child.getAttribute('onclick') && child.getAttribute('onclick').includes(viewId));
+            switchSubView(viewId, matchingItem);
+        }
+
+        function closeModule() {
+            document.getElementById('app-window').classList.remove('open');
+            if (currentActiveRole === 'auditor') {
+                document.getElementById('login-screen').classList.remove('authenticated');
+            } else {
+                document.getElementById('launchpad-screen').classList.remove('hidden');
+            }
+        }
+
+        function switchSubView(viewId, element) {
+            document.querySelectorAll('.sub-view').forEach(view => view.classList.remove('active'));
+            document.querySelectorAll('.sub-app-item').forEach(item => item.classList.remove('active'));
+
+            const targetView = document.getElementById(viewId);
+            if (targetView) targetView.classList.add('active');
+            if (element) element.classList.add('active');
+            lucide.createIcons();
+        }
+
+        function activateStage(pipeline, index) {
+            document.querySelectorAll(`[id^="${pipeline}-stage-"]`).forEach((stage, i) => {
+                stage.classList.toggle('active', i === index);
+            });
+            const drawerSelector = pipeline === 'hr' ? '#hr-onboarding-view' : '#vendor-workflow-view';
+            document.querySelectorAll(`${drawerSelector} .step-node`).forEach((node, i) => {
+                node.classList.toggle('active', i === index);
+            });
+            lucide.createIcons();
+        }
+
+        /* =============================================================
+           DYNAMIC POLICY CONFIGURATION & DOCUMENT RENDERING LOGIC
+           ============================================================= */
+
+        function renderAllPolicySections() {
+            renderPolicyCards('policy-library-container', POLICIES_DATA);
+            renderPolicyCards('hr-policies-container', POLICIES_DATA.filter(p => p.module === 'HR'));
+            renderPolicyCards('training-policies-container', POLICIES_DATA.filter(p => p.module === 'TRAIN'));
+            renderPolicyCards('access-policies-container', POLICIES_DATA.filter(p => p.module === 'IAM'));
+            renderPolicyCards('backups-policies-container', POLICIES_DATA.filter(p => p.module === 'BCP'));
+            renderPolicyCards('baseline-policies-container', POLICIES_DATA.filter(p => p.module === 'CFG'));
+            renderPolicyCards('vendor-policies-container', POLICIES_DATA.filter(p => p.module === 'VRM'));
+            renderPolicyCards('privacy-policies-container', POLICIES_DATA.filter(p => p.module === 'PRV'));
+            renderPolicyCards('customer-policies-container', POLICIES_DATA.filter(p => p.module === 'CUST'));
+        }
+
+        function renderPolicyCards(containerId, policies) {
+            const container = document.getElementById(containerId);
+            if (!container) return;
+            container.innerHTML = policies.map(p => {
+                const total = p.clauses.length;
+                const active = p.clauses.filter(c => c.enabled).length;
+                return `
+                    <div class="policy-card">
+                        <div class="policy-card-header">
+                            <div>
+                                <h3 style="font-size: 1rem; color: #f8fafc; font-weight: 600;">
+                                    ${p.title} 
+                                    <span class="control-tag">${p.id}</span>
+                                </h3>
+                                <p style="font-size: 0.84rem; color: #94a3b8; line-height: 1.5; margin-top: 4px;">${p.desc}</p>
+                            </div>
+                            <div style="display: flex; gap: 8px; flex-shrink: 0;">
+                                <button class="btn-doc" onclick="openPolicyDocumentModal('${p.id}')">
+                                    <i data-lucide="file-text" style="width: 14px;"></i> View Document
+                                </button>
+                                <button class="btn-secondary" onclick="openPolicyConfigModal('${p.id}')">
+                                    <i data-lucide="sliders" style="width: 14px;"></i> Configure Policy (${active}/${total} Active)
+                                </button>
+                            </div>
+                        </div>
+                        <div style="margin-top: 10px; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center;">
+                            <span style="font-size: 0.7rem; color: #64748b; font-weight: 700;">ACTIVE CLAUSES:</span>
+                            ${p.clauses.map(c => `
+                                <span class="status-pill ${c.enabled ? 'success' : 'danger'}" style="font-size: 0.65rem; padding: 2px 7px;">
+                                    ${c.id}: ${c.enabled ? 'ENABLED' : 'DISABLED'}
+                                </span>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        /* DYNAMIC POLICY DOCUMENT VIEWER (REACTS TO CONFIGURATION CHANGES) */
+        function openPolicyDocumentModal(policyId) {
+            const policy = POLICIES_DATA.find(p => p.id === policyId) || POLICIES_DATA[0];
+            currentViewingPolicyId = policy.id;
+            const modal = document.getElementById('policy-document-modal-overlay');
+            const sheet = document.getElementById('doc-sheet-content');
+
+            document.getElementById('doc-modal-header-title').innerText = `${policy.title} (${policy.id})`;
+            
+            const activeCount = policy.clauses.filter(c => c.enabled).length;
+            const totalCount = policy.clauses.length;
+
+            sheet.innerHTML = `
+                <div style="border-bottom: 2px solid rgba(255,255,255,0.15); padding-bottom: 18px; margin-bottom: 20px;">
+                    <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+                        <div>
+                            <span class="badge-pill badge-blue" style="margin-bottom: 8px;">AUDITED COMPLIANCE POLICY DOCUMENT</span>
+                            <h1 style="font-size: 1.55rem; color: #ffffff; font-weight: 800; letter-spacing: -0.02em;">${policy.title}</h1>
+                            <p style="font-size: 0.85rem; color: #94a3b8; margin-top: 6px;">Document ID: <strong>${policy.id}</strong> | Version: ${policy.version}</p>
+                        </div>
+                        <span class="status-pill ${activeCount === totalCount ? 'success' : 'warning'}">
+                            <i data-lucide="${activeCount === totalCount ? 'check-circle' : 'alert-triangle'}" style="width: 13px;"></i>
+                            ${activeCount}/${totalCount} REQUIREMENTS ENFORCED
+                        </span>
+                    </div>
+
+                    <div class="doc-meta-grid">
+                        <div class="doc-meta-item"><div class="lbl">Document ID</div><div class="val">${policy.id}</div></div>
+                        <div class="doc-meta-item"><div class="lbl">Effective Date</div><div class="val">${policy.effectiveDate}</div></div>
+                        <div class="doc-meta-item"><div class="lbl">Owner</div><div class="val">${policy.owner}</div></div>
+                        <div class="doc-meta-item"><div class="lbl">Target Scope</div><div class="val">${policy.scope}</div></div>
+                    </div>
+                </div>
+
+                <div>
+                    <h3 class="doc-clause-title"><i data-lucide="compass" style="width: 16px;"></i> Executive Statement & Scope</h3>
+                    <p style="margin-bottom: 20px; font-size: 0.88rem; line-height: 1.6;">${policy.overviewText}</p>
+
+                    <h3 class="doc-clause-title"><i data-lucide="list-checks" style="width: 16px;"></i> Dynamic Policy Clauses & Multi-Framework Mappings</h3>
+                    <p style="font-size: 0.8rem; color: #94a3b8; margin-bottom: 16px;">
+                        Requirements reflect live operational settings. Disabled clauses appear marked with audit exception notices.
+                    </p>
+
+                    ${policy.clauses.map(c => `
+                        <div class="clause-box ${c.enabled ? '' : 'disabled-clause'}">
+                            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 6px;">
+                                <div style="display: flex; align-items: center; gap: 8px;">
+                                    <strong style="color: ${c.enabled ? '#f8fafc' : '#f87171'}; font-size: 0.92rem;">${c.title}</strong>
+                                    <span class="status-pill ${c.enabled ? 'success' : 'danger'}" style="font-size: 0.65rem; padding: 2px 7px;">
+                                        ${c.enabled ? 'ACTIVE & ENFORCED' : 'EXCLUDED / CARVED OUT'}
+                                    </span>
+                                </div>
+                                <span class="step-badge">${c.id}</span>
+                            </div>
+                            
+                            <p style="font-size: 0.85rem; color: ${c.enabled ? '#cbd5e1' : '#64748b'}; line-height: 1.5; text-decoration: ${c.enabled ? 'none' : 'line-through'};">
+                                ${c.reqText}
+                            </p>
+
+                            <div style="margin-top: 10px; display: flex; align-items: center; justify-content: space-between; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 8px;">
+                                <div class="framework-tag-group">
+                                    <span style="font-size: 0.68rem; color: #64748b; font-weight: 700; margin-right: 4px;">MAPPINGS:</span>
+                                    ${c.fw.map(f => {
+                                        let cls = f.includes('SOC 2') ? 'fw-soc2' : (f.includes('ISO') ? 'fw-iso' : 'fw-nist');
+                                        return `<span class="framework-badge ${cls}">${f}</span>`;
+                                    }).join('')}
+                                </div>
+                                <span style="font-size: 0.74rem; color: ${c.enabled ? '#34d399' : '#f87171'}; font-weight: 600;">
+                                    ${c.enabled ? '✓ Continuous Telemetry Bound' : '⚠ Audit Carve-Out Exception'}
+                                </span>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+            modal.classList.add('open');
+            lucide.createIcons();
+        }
+
+        function closePolicyDocumentModal() { document.getElementById('policy-document-modal-overlay').classList.remove('open'); }
+        function openConfigFromDoc() { if (currentViewingPolicyId) openPolicyConfigModal(currentViewingPolicyId); }
+
+        /* DYNAMIC POLICY CONFIGURATION MODAL WITH REAL-TIME TOGGLES & FRAMEWORK BADGES */
+        function openPolicyConfigModal(policyId) {
+            const modal = document.getElementById('policy-config-modal-overlay');
+            const tbody = document.getElementById('modal-controls-tbody');
+
+            let clausesList = [];
+            if (policyId === 'ALL') {
+                document.getElementById('modal-policy-title').innerText = "Configure All Enterprise Policy Controls";
+                POLICIES_DATA.forEach(p => p.clauses.forEach(c => clausesList.push({ ...c, parentPolicyId: p.id })));
+            } else {
+                const target = POLICIES_DATA.find(p => p.id === policyId || p.id.startsWith(policyId)) || POLICIES_DATA[0];
+                document.getElementById('modal-policy-title').innerText = `Configure ${target.title}`;
+                clausesList = target.clauses.map(c => ({ ...c, parentPolicyId: target.id }));
+            }
+
+            tbody.innerHTML = clausesList.map(c => `
+                <tr>
+                    <td>
+                        <strong style="color: #f8fafc; font-size: 0.88rem;">${c.title}</strong>
+                        <div style="font-size: 0.78rem; color: #94a3b8; margin-top: 3px;">${c.reqText}</div>
+                        <small style="color: #64748b;">Parent Policy: ${c.parentPolicyId}</small>
+                    </td>
+                    <td>
+                        <div class="framework-tag-group">
+                            ${c.fw.map(f => {
+                                let cls = f.includes('SOC 2') ? 'fw-soc2' : (f.includes('ISO') ? 'fw-iso' : 'fw-nist');
+                                return `<span class="framework-badge ${cls}">${f}</span>`;
+                            }).join('')}
+                        </div>
+                    </td>
+                    <td style="text-align: center;">
+                        <label class="ios-switch">
+                            <input type="checkbox" id="toggle-clause-${c.id}" ${c.enabled ? 'checked' : ''} onchange="toggleClauseState('${c.parentPolicyId}', '${c.id}', this.checked)">
+                            <span class="slider"></span>
+                        </label>
+                        <div style="font-size: 0.68rem; color: ${c.enabled ? '#34d399' : '#f87171'}; font-weight: 700; margin-top: 4px;" id="state-lbl-${c.id}">
+                            ${c.enabled ? 'ENABLED' : 'DISABLED'}
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+
+            modal.classList.add('open');
+            lucide.createIcons();
+        }
+
+        function closePolicyConfigModal() { document.getElementById('policy-config-modal-overlay').classList.remove('open'); }
+
+        function toggleClauseState(policyId, clauseId, isEnabled) {
+            const policy = POLICIES_DATA.find(p => p.id === policyId);
+            if (!policy) return;
+
+            const clause = policy.clauses.find(c => c.id === clauseId);
+            if (clause) {
+                clause.enabled = isEnabled;
+            }
+
+            const lbl = document.getElementById(`state-lbl-${clauseId}`);
+            if (lbl) {
+                lbl.innerText = isEnabled ? 'ENABLED' : 'DISABLED';
+                lbl.style.color = isEnabled ? '#34d399' : '#f87171';
+            }
+        }
+
+        function savePolicyConfig() {
+            closePolicyConfigModal();
+            renderAllPolicySections();
+            renderUnifiedControlsTable();
+            renderAllModuleComplianceTables();
+            updateLiveTicker();
+
+            // If Document viewer is currently open, dynamically re-render it with modified clauses
+            if (document.getElementById('policy-document-modal-overlay').classList.contains('open') && currentViewingPolicyId) {
+                openPolicyDocumentModal(currentViewingPolicyId);
+            }
+
+            showToast("Policy Matrix Re-Configured", "Clauses and audit cross-walk mappings saved successfully.", "check-circle");
+        }
+
+        function renderUnifiedControlsTable() {
+            const tbody = document.getElementById('unified-controls-table-body');
+            const filter = document.getElementById('ctrl-domain-filter') ? document.getElementById('ctrl-domain-filter').value : 'ALL';
+            if (!tbody) return;
+
+            let allControls = [];
+            POLICIES_DATA.forEach(p => {
+                if (filter === 'ALL' || p.module === filter) {
+                    p.clauses.forEach(c => allControls.push({ ...c, module: p.module, policyId: p.id }));
+                }
+            });
+
+            tbody.innerHTML = allControls.map(c => `
+                <tr>
+                    <td><span class="step-badge">${c.id}</span></td>
+                    <td><strong>${c.title}</strong><br><small style="color:#64748b; cursor:pointer;" onclick="openPolicyDocumentModal('${c.policyId}')">Policy: ${c.policyId} ↗</small></td>
+                    <td><span class="badge-pill badge-blue">${c.module}</span></td>
+                    <td>
+                        <div class="framework-tag-group">
+                            ${c.fw.map(f => {
+                                let cls = f.includes('SOC 2') ? 'fw-soc2' : (f.includes('ISO') ? 'fw-iso' : 'fw-nist');
+                                return `<span class="framework-badge ${cls}">${f}</span>`;
+                            }).join('')}
+                        </div>
+                    </td>
+                    <td>
+                        <span class="status-pill ${c.enabled ? 'success' : 'danger'}">
+                            <i data-lucide="${c.enabled ? 'check-circle' : 'alert-circle'}" style="width: 12px;"></i>
+                            ${c.enabled ? 'OPERATIONAL' : 'EXCLUDED'}
+                        </span>
+                    </td>
+                    <td style="font-size: 0.78rem; color: #94a3b8;">
+                        ${c.enabled ? 'Continuous Evidence Verified' : '<span style="color:#ef4444;">Control Exception Active</span>'}
+                    </td>
+                </tr>
+            `).join('');
+
+            const total = allControls.length;
+            const active = allControls.filter(c => c.enabled).length;
+            const rate = total > 0 ? ((active / total) * 100).toFixed(1) : 100;
+
+            if (document.getElementById('val-total-controls')) document.getElementById('val-total-controls').innerText = total;
+            if (document.getElementById('val-pass-rate')) document.getElementById('val-pass-rate').innerText = rate + '%';
+            lucide.createIcons();
+        }
+
+        function renderAllModuleComplianceTables() {
+            renderModuleSpecificTable('hr-compliance-table', 'HR');
+            renderModuleSpecificTable('access-compliance-table', 'IAM');
+            renderModuleSpecificTable('backups-compliance-table', 'BCP');
+            renderModuleSpecificTable('baseline-compliance-table', 'CFG');
+            renderModuleSpecificTable('vendor-compliance-table', 'VRM');
+            renderModuleSpecificTable('privacy-compliance-table', 'PRV');
+            renderModuleSpecificTable('customer-compliance-table', 'CUST');
+        }
+
+        function renderModuleSpecificTable(tableId, moduleCode) {
+            const tbody = document.querySelector(`#${tableId} tbody`);
+            if (!tbody) return;
+            const policy = POLICIES_DATA.find(p => p.module === moduleCode);
+            if (!policy) return;
+
+            tbody.innerHTML = policy.clauses.map(c => `
+                <tr>
+                    <td><span class="step-badge">${c.id}</span></td>
+                    <td>${c.title}</td>
+                    <td>
+                        <div class="framework-tag-group">
+                            ${c.fw.map(f => `<span class="framework-badge fw-soc2">${f}</span>`).join('')}
+                        </div>
+                    </td>
+                    <td><span class="status-pill ${c.enabled ? 'success' : 'danger'}">${c.enabled ? 'COMPLIANT' : 'OFFLINE'}</span></td>
+                </tr>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function updateLiveTicker() {
+            let total = 0, active = 0;
+            POLICIES_DATA.forEach(p => p.clauses.forEach(c => {
+                total++;
+                if (c.enabled) active++;
+            }));
+            const rate = total > 0 ? ((active / total) * 100).toFixed(0) : 100;
+            const text = `${active}/${total} Controls Operational (${rate}% SOC 2 & ISO 27001)`;
+            const ticker = document.getElementById('live-compliance-summary');
+            if (ticker) ticker.innerText = text;
+        }
+
+        /* EMPLOYEE DIRECTORY & ORG CHART */
+        function renderEmployeesDirectory() {
+            const tbody = document.querySelector('#hr-employee-table tbody');
+            if (!tbody) return;
+            tbody.innerHTML = EMPLOYEES_DATA.map(e => {
+                const mgr = EMPLOYEES_DATA.find(m => m.id === e.managerId);
+                return `
+                    <tr>
+                        <td><span class="step-badge">${e.id}</span></td>
+                        <td><strong>${e.name}</strong></td>
+                        <td>${e.email}</td>
+                        <td>${e.role}</td>
+                        <td>${mgr ? mgr.name : '<span style="color:#38bdf8;">Board / Self</span>'}</td>
+                        <td><span class="badge-pill badge-green">Active</span></td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function renderOrgChart() {
+            const container = document.getElementById('org-chart-container');
+            if (!container) return;
+            const ceo = EMPLOYEES_DATA.find(e => e.managerId === null);
+            if (!ceo) return;
+            const directReports = EMPLOYEES_DATA.filter(e => e.managerId === ceo.id);
+
+            container.innerHTML = `
+                <div class="org-node ceo">
+                    <div style="font-size: 0.7rem; color: #38bdf8; font-weight: 700; text-transform: uppercase;">Executive Authority</div>
+                    <strong style="font-size: 1rem; color: #ffffff;">${ceo.name}</strong>
+                    <div style="font-size: 0.8rem; color: #94a3b8;">${ceo.role}</div>
+                </div>
+                <div class="org-connector"></div>
+                <div class="org-children">
+                    ${directReports.map(d => `
+                        <div class="org-node">
+                            <strong style="color: #ffffff;">${d.name}</strong>
+                            <div style="font-size: 0.78rem; color: #94a3b8;">${d.role}</div>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+
+        function triggerMockRoleChange() {
+            alert("Role Change Request queued! The system has re-calibrated privileges in the IAM directory.");
+            showToast("Role Change Processed", "Privilege audit logged for Elena Rostova.", "user-cog");
+        }
+
+        function completeOnboardingAndDispatchEmail() {
+            const firstName = document.getElementById('ob-first-name').value || "Michael";
+            const lastName = document.getElementById('ob-last-name').value || "Corvin";
+            const email = document.getElementById('ob-email').value || "michael.c@scero.com";
+            const newEmpId = `EMP-00${EMPLOYEES_DATA.length + 1}`;
+            const today = "2026-09-13";
+
+            EMPLOYEES_DATA.push({ id: newEmpId, name: `${firstName} ${lastName}`, email: email, role: "Software Engineer", managerId: "EMP-004", hireDate: today });
+            TRAINING_RECORDS.push({
+                empId: newEmpId,
+                name: `${firstName} ${lastName}`,
+                course: "SOC 2 Security Awareness Induction",
+                hireDate: today,
+                assignedDate: today,
+                dueDate: "2026-10-13",
+                completionDate: null,
+                status: "Pending"
+            });
+
+            renderEmployeesDirectory();
+            renderOrgChart();
+            renderTrainingRecordsTable();
+            updateLiveTicker();
+
+            showToast("Automated Email Dispatched", `Induction welcome and mandatory training curriculum sent to ${email}`, "mail-check");
+            alert(`Employee ${firstName} ${lastName} onboarded!\n\n1. Active profile added to Corporate Directory.\n2. Security Awareness Training assigned.\n3. Automatic onboarding email dispatched to ${email}.`);
+            openSubAppDirect('Employee Training Management', 'training-subapps', 'trainings-compliance-view');
+        }
+
+        function triggerAnnualTrainingInvitations() {
+            showToast("Annual Dispatch Complete", "Automated annual refresher invitations routed to employee inboxes.", "calendar-check");
+            alert("Annual Recertification Run Executed!\n\nEmployees approaching their hire date anniversary have received mandatory annual SOC 2 training modules.");
+        }
+
+        function renderTrainingRecordsTable() {
+            const tbody = document.querySelector('#trainings-matrix-table tbody');
+            const filter = document.getElementById('training-status-filter') ? document.getElementById('training-status-filter').value : 'ALL';
+            if (!tbody) return;
+
+            let filtered = TRAINING_RECORDS;
+            if (filter !== 'ALL') filtered = TRAINING_RECORDS.filter(r => r.status === filter);
+
+            tbody.innerHTML = filtered.map(r => {
+                let badgeClass = r.status === 'Compliant' ? 'success' : (r.status === 'Overdue' ? 'danger' : 'warning');
+                let icon = r.status === 'Compliant' ? 'check-circle' : (r.status === 'Overdue' ? 'alert-triangle' : 'clock');
+                return `
+                    <tr>
+                        <td><strong>${r.name}</strong><br><small style="color:#64748b;">${r.empId}</small></td>
+                        <td>${r.course}</td>
+                        <td>${r.hireDate}</td>
+                        <td>${r.assignedDate}</td>
+                        <td>${r.dueDate}</td>
+                        <td>${r.completionDate ? r.completionDate : '<span style="color:#64748b;">Pending</span>'}</td>
+                        <td>
+                            <span class="status-pill ${badgeClass}">
+                                <i data-lucide="${icon}" style="width: 13px;"></i> ${r.status}
+                            </span>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            const total = TRAINING_RECORDS.length;
+            const compliant = TRAINING_RECORDS.filter(r => r.status === 'Compliant').length;
+            const overdue = TRAINING_RECORDS.filter(r => r.status === 'Overdue').length;
+
+            if (document.getElementById('trn-metric-total')) document.getElementById('trn-metric-total').innerText = total;
+            if (document.getElementById('trn-metric-rate')) document.getElementById('trn-metric-rate').innerText = ((compliant / total) * 100).toFixed(1) + '%';
+            if (document.getElementById('trn-metric-overdue')) document.getElementById('trn-metric-overdue').innerText = overdue;
+            lucide.createIcons();
+        }
+
+        function triggerGlobalRevocation() {
+            const email = document.getElementById('revocation-target-email').value;
+            if (!email) return alert("Please enter an email address.");
+            showToast("Access Terminated", `Global token kill dispatched for ${email}.`, "zap");
+            alert(`EMERGENCY ACCESS KILL COMPLETED\n\nIdentity: ${email}\nAction: Tokens invalidated across AWS, Okta, and GitHub.`);
+        }
+
+        function renderComplianceCalendar() {
+            const tbody = document.querySelector('#compliance-calendar-table tbody');
+            if (!tbody) return;
+            tbody.innerHTML = CALENDAR_CONTROLS.map(c => `
+                <tr>
+                    <td><strong>${c.date}</strong></td>
+                    <td><span class="step-badge">${c.code}</span></td>
+                    <td>${c.title}</td>
+                    <td><span class="badge-pill badge-blue">${c.cadence}</span></td>
+                    <td>${c.assignee}</td>
+                    <td><span class="status-pill info">${c.status}</span></td>
+                </tr>
+            `).join('');
+        }
+
+        function openAddCalendarControlModal() { document.getElementById('calendar-modal-overlay').classList.add('open'); }
+        function closeAddCalendarControlModal() { document.getElementById('calendar-modal-overlay').classList.remove('open'); }
+
+        function saveNewCalendarControl() {
+            const code = document.getElementById('new-cal-code').value || "CTL-AUDIT-NEW";
+            const title = document.getElementById('new-cal-title').value || "Scheduled Control Review";
+            const date = document.getElementById('new-cal-date').value || "2026-10-01";
+            const cadence = document.getElementById('new-cal-cadence').value || "Quarterly";
+            const assignee = document.getElementById('new-cal-assignee').value || "Compliance Officer";
+
+            CALENDAR_CONTROLS.push({ date, code, title, cadence, assignee, status: "Scheduled" });
+            renderComplianceCalendar();
+            closeAddCalendarControlModal();
+            showToast("Control Scheduled", `${code} added to calendar.`, "calendar-plus");
+        }
+
+        function submitToExternalAuditor() {
+            const timestamp = new Date().toLocaleString();
+            document.getElementById('val-audit-state').innerText = "Transmitted";
+            document.getElementById('val-audit-state').style.color = "#34d399";
+            document.getElementById('auditor-receipt-status').innerText = `Evidence Package Verified at ${timestamp}`;
+            showToast("Package Transmitted", "Evidence package verified and sent to CPAs.", "send");
+            alert(`Evidence Package Successfully Dispatched to Independent Auditor!\nTimestamp: ${timestamp}`);
+        }
+
+        function openGenericModuleWithCompliance(moduleName, type) {
+            document.querySelectorAll('.launchpad-container').forEach(c => c.classList.add('hidden'));
+            openWorkspaceWindow(moduleName, 'generic-module-nav', 'generic-console-view');
+            
+            document.getElementById('generic-sidebar-title').innerText = moduleName;
+            document.getElementById('gen-module-title').innerText = moduleName + " Operations";
+            document.getElementById('gen-module-desc').innerText = `Real-time SOC 2 telemetry stream active for ${moduleName}.`;
+
+            const content = document.getElementById('gen-module-content');
+            content.innerHTML = `
+                <div style="background: rgba(0,0,0,0.3); border: 1px solid var(--border-color); border-radius: 12px; padding: 24px;">
+                    <h4 style="color: #38bdf8; margin-bottom: 6px;">Continuous Live Telemetry Stream Active</h4>
+                    <p style="font-size: 0.85rem; color: #94a3b8;">Automated continuous evidence gathering connected to production clusters. Zero exceptions recorded in the last 90 days.</p>
+                </div>`;
+            renderPolicyCards('generic-policies-container', [POLICIES_DATA[0]]);
+            lucide.createIcons();
+        }
+    </script>
+</body>
+</html>
