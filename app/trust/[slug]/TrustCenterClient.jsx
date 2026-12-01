@@ -4,16 +4,15 @@ import { useParams } from 'next/navigation'
 import { Toaster, toast } from 'sonner'
 import { ShieldCheck, Lock, FileText, Check, ChevronRight, Sparkles, X, Send, Loader2, Menu, Award, Server, Bell, HelpCircle, Package, Globe, Unlock, Download } from 'lucide-react'
 import { RichText } from '@/components/scero/Copilot'
+import { requestApi } from '@/lib/scero/staticApi'
 
+const API = process.env.NEXT_PUBLIC_API_URL || '/api'
 const PAGES = [['overview', 'Overview'], ['compliance', 'Compliance'], ['products', 'Products'], ['documents', 'Documents'], ['subprocessors', 'Subprocessors'], ['updates', 'Updates'], ['faq', 'FAQ']]
 const CAT_ICON = { Governance: Award, People: ShieldCheck, Security: Lock, Privacy: Globe, Resilience: Server }
 const uid = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : String(Date.now()))
 
 async function call(path, opts = {}) {
-  const res = await fetch(`/api${path}`, { ...opts, headers: { 'Content-Type': 'application/json' } })
-  const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(data.error || 'Request failed')
-  return data
+  return requestApi(API, path, opts, null)
 }
 function fmtDate(d) { if (!d) return ''; const x = new Date(d); return isNaN(x) ? d : x.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) }
 

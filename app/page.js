@@ -15,8 +15,9 @@ import {
 import { ResilienceOverview, BiaView, PlansView, TabletopView } from '@/components/scero/Resilience'
 import { TrustAdmin } from '@/components/scero/TrustAdmin'
 import { Copilot } from '@/components/scero/Copilot'
+import { requestApi } from '@/lib/scero/staticApi'
 
-const API = '/api'
+const API = process.env.NEXT_PUBLIC_API_URL || '/api'
 const LOGO = '/scero-logo.png'
 const IMG = {
   soc: 'https://images.unsplash.com/photo-1648611648035-805e9ae87437',
@@ -121,15 +122,7 @@ function ContactForm() {
 }
 
 function useApi(token) {
-  return useCallback(async (path, opts = {}) => {
-    const res = await fetch(`${API}${path}`, {
-      ...opts,
-      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(opts.headers || {}) },
-    })
-    const data = await res.json().catch(() => ({}))
-    if (!res.ok) throw new Error(data.error || 'Request failed')
-    return data
-  }, [token])
+  return useCallback(async (path, opts = {}) => requestApi(API, path, opts, token), [token])
 }
 
 /* ------------------------------------------------------------------ APPS */
@@ -938,17 +931,30 @@ function DomainMock({ kind }) {
 
 /* ================================================================== LOGIN */
 function LoginGateway({ onClose, onAuth, api }) {
+  const [mode, setMode] = useState('login')
+  const [name, setName] = useState('')
   const [email, setEmail] = useState('admin@scero.com')
   const [password, setPassword] = useState('scero')
   const [mfa, setMfa] = useState('123456')
   const [tenant, setTenant] = useState('acme')
+  const [orgName, setOrgName] = useState('')
+  const [role, setRole] = useState('admin')
   const [busy, setBusy] = useState(false)
   const doLogin = async (roleEmail) => {
     setBusy(true)
     try {
-      const data = await api('/auth/login', { method: 'POST', body: JSON.stringify({ email: roleEmail || email, password, mfaToken: mfa, tenantSlug: tenant }) })
+      const targetEmail = roleEmail || email
+      const data = await api('/auth/login', { method: 'POST', body: JSON.stringify({ email: targetEmail, password, mfaToken: mfa, tenantSlug: roleEmail === 'owner@scero.com' ? '' : tenant }) })
       onAuth(data); toast.success(`Welcome, ${data.user.name}`, { description: `${data.org.name} · ${data.user.role.toUpperCase()} session` })
     } catch (e) { toast.error('Authentication failed', { description: e.message }) } finally { setBusy(false) }
+  }
+  const doRegister = async () => {
+    if (!name.trim() || !email.trim() || !password) { toast.error('Name, email and password are required'); return }
+    setBusy(true)
+    try {
+      const data = await api('/auth/register', { method: 'POST', body: JSON.stringify({ name, email, password, tenantSlug: tenant, orgName, role }) })
+      onAuth(data); toast.success(`Account created`, { description: `Signed in as ${data.user.email} (${data.org.name})` })
+    } catch (e) { toast.error('Could not create credentials', { description: e.message }) } finally { setBusy(false) }
   }
   return (
     <div className="fixed inset-0 z-50 scero-root overflow-y-auto">
@@ -957,21 +963,44 @@ function LoginGateway({ onClose, onAuth, api }) {
       <div className="relative z-10 min-h-screen flex flex-col items-center justify-center py-16 px-5">
         <Logo size={34} />
         <p className="text-[0.72rem] tracking-[0.14em] uppercase text-[#86868b] font-semibold mt-2 mb-7">Compliance & Operations OS</p>
-        <div className="card-a p-8 w-full max-w-[400px]">
-          <h1 className="text-xl font-semibold text-[#1d1d1f] mb-1">Sign in to Scero</h1>
-          <p className="text-sm text-[#6e6e73] mb-5">Multi-tenant · MFA-protected</p>
+        <div className="card-a p-8 w-full max-w-[420px]">
+          <div className="flex items-center justify-between mb-1">
+            <h1 className="text-xl font-semibold text-[#1d1d1f]">{mode === 'login' ? 'Sign in to Scero' : 'Create new credentials'}</h1>
+            <button type="button" onClick={() => { setMode(m => m === 'login' ? 'register' : 'login'); if (mode === 'login') { setEmail(''); setPassword('') } else { setEmail('admin@scero.com'); setPassword('scero') } }} className="text-xs font-medium text-[#0064e0] hover:underline">
+              {mode === 'login' ? 'Create account' : 'Back to sign in'}
+            </button>
+          </div>
+          <p className="text-sm text-[#6e6e73] mb-5">{mode === 'login' ? 'Multi-tenant · MFA-protected' : 'Provision a workspace account in this browser'}</p>
           <div className="space-y-3.5">
+            {mode === 'register' && (
+              <>
+                <div><label className="field-label">Full name</label><input className="field" placeholder="Priya Sharma" value={name} onChange={e => setName(e.target.value)} /></div>
+                <div><label className="field-label">Company / Tenant name (optional)</label><input className="field" placeholder="Acme Corporation" value={orgName} onChange={e => setOrgName(e.target.value)} /></div>
+              </>
+            )}
             <div><label className="field-label">Tenant</label><input className="field" value={tenant} onChange={e => setTenant(e.target.value)} /></div>
-            <div><label className="field-label">Corporate email</label><input className="field" value={email} onChange={e => setEmail(e.target.value)} /></div>
+            <div><label className="field-label">Corporate email</label><input className="field" placeholder="you@company.com" value={email} onChange={e => setEmail(e.target.value)} /></div>
             <div><label className="field-label">Password</label><input type="password" className="field" value={password} onChange={e => setPassword(e.target.value)} /></div>
-            <div><label className="field-label flex items-center gap-1"><Fingerprint size={12} /> MFA token (6 digits)</label><input className="field tracking-[0.3em]" maxLength={6} value={mfa} onChange={e => setMfa(e.target.value)} /></div>
+            {mode === 'login' ? (
+              <div><label className="field-label flex items-center gap-1"><Fingerprint size={12} /> MFA token (6 digits)</label><input className="field tracking-[0.3em]" maxLength={6} value={mfa} onChange={e => setMfa(e.target.value)} /></div>
+            ) : (
+              <div><label className="field-label">Role</label><select className="field" value={role} onChange={e => setRole(e.target.value)}><option value="admin">Customer Admin</option><option value="auditor">External Auditor (read-only)</option></select></div>
+            )}
           </div>
-          <button disabled={busy} onClick={() => doLogin(null)} className="btn-blue w-full justify-center mt-5"><LogIn size={16} /> Sign in as Internal Team</button>
-          <button disabled={busy} onClick={() => doLogin('auditor@scero.com')} className="btn-outline w-full justify-center mt-2.5"><Eye size={15} /> External Auditor Portal (read-only)</button>
-          <div className="flex items-center gap-3 my-4"><div className="h-px bg-[#e5e5ea] flex-1" /><span className="text-[0.7rem] text-[#86868b]">or continue with SSO</span><div className="h-px bg-[#e5e5ea] flex-1" /></div>
-          <div className="grid grid-cols-3 gap-2">
-            {['Okta', 'Entra', 'Google'].map(s => <button key={s} className="text-[0.75rem] font-medium py-2 rounded-lg border border-[#e5e5ea] hover:bg-[#f5f5f7] transition text-[#1d1d1f]">{s}</button>)}
-          </div>
+          {mode === 'login' ? (
+            <>
+              <button disabled={busy} onClick={() => doLogin(null)} className="btn-blue w-full justify-center mt-5"><LogIn size={16} /> Sign in as Internal Team</button>
+              <button disabled={busy} onClick={() => doLogin('auditor@scero.com')} className="btn-outline w-full justify-center mt-2.5"><Eye size={15} /> External Auditor Portal (read-only)</button>
+              <button disabled={busy} onClick={() => doLogin('owner@scero.com')} className="btn-outline w-full justify-center mt-2 text-xs"><ShieldCheck size={14} /> Platform Superadmin (owner@scero.com)</button>
+              <div className="mt-3 text-[11px] text-[#86868b] text-center">Default logins: <span className="font-mono">admin@scero.com</span>, <span className="font-mono">owner@scero.com</span>, <span className="font-mono">auditor@scero.com</span> · password <span className="font-mono">scero</span></div>
+              <div className="flex items-center gap-3 my-4"><div className="h-px bg-[#e5e5ea] flex-1" /><span className="text-[0.7rem] text-[#86868b]">or continue with SSO</span><div className="h-px bg-[#e5e5ea] flex-1" /></div>
+              <div className="grid grid-cols-3 gap-2">
+                {['Okta', 'Entra', 'Google'].map(s => <button key={s} onClick={() => toast.info(`${s} SSO requires a live IdP backend`, { description: 'Use email/password above or create new credentials.' })} className="text-[0.75rem] font-medium py-2 rounded-lg border border-[#e5e5ea] hover:bg-[#f5f5f7] transition text-[#1d1d1f]">{s}</button>)}
+              </div>
+            </>
+          ) : (
+            <button disabled={busy} onClick={doRegister} className="btn-blue w-full justify-center mt-5"><Plus size={16} /> Create Credentials & Sign In</button>
+          )}
         </div>
       </div>
     </div>
