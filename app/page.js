@@ -16,6 +16,11 @@ import { ResilienceOverview, BiaView, PlansView, TabletopView } from '@/componen
 import { TrustAdmin } from '@/components/scero/TrustAdmin'
 import { Copilot } from '@/components/scero/Copilot'
 import { requestApi } from '@/lib/scero/staticApi'
+import { getRoleMeta, normalizeRole } from '@/lib/scero/modules'
+import { ProductAdminPortal } from '@/components/scero/admin/ProductAdminPortal'
+import { OrgSuperAdminPortal } from '@/components/scero/admin/OrgSuperAdminPortal'
+import { ManagerPortal } from '@/components/scero/admin/ManagerPortal'
+import { UserPortal } from '@/components/scero/admin/UserPortal'
 
 const API = process.env.NEXT_PUBLIC_API_URL || '/api'
 const LOGO = '/scero-logo.png'
@@ -323,6 +328,7 @@ function MarketingNav({ mp, setMp, onLaunch }) {
           ))}
         </nav>
         <div className="flex items-center gap-2.5">
+          <a href="/admin/" className="hidden lg:inline text-[0.85rem] font-medium text-[#515154] hover:text-[#0064e0] transition">Admin Portals</a>
           <button onClick={onLaunch} className="hidden sm:inline text-[0.85rem] font-medium text-[#0064e0] hover:underline">Log in</button>
           <button onClick={onLaunch} className="btn-blue !py-2 !px-4 !text-[0.85rem]">Launch App <ChevronRight size={15} /></button>
           <button onClick={() => setOpen(o => !o)} className="md:hidden win-btn"><Menu size={18} /></button>
@@ -933,19 +939,20 @@ function DomainMock({ kind }) {
 function LoginGateway({ onClose, onAuth, api }) {
   const [mode, setMode] = useState('login')
   const [name, setName] = useState('')
-  const [email, setEmail] = useState('admin@scero.com')
+  const [email, setEmail] = useState('superadmin@gaussians.com')
   const [password, setPassword] = useState('scero')
   const [mfa, setMfa] = useState('123456')
-  const [tenant, setTenant] = useState('acme')
+  const [tenant, setTenant] = useState('gaussians')
   const [orgName, setOrgName] = useState('')
-  const [role, setRole] = useState('admin')
+  const [role, setRole] = useState('org_superadmin')
   const [busy, setBusy] = useState(false)
-  const doLogin = async (roleEmail) => {
+  const doLogin = async (roleEmail, roleTenant) => {
     setBusy(true)
     try {
       const targetEmail = roleEmail || email
-      const data = await api('/auth/login', { method: 'POST', body: JSON.stringify({ email: targetEmail, password, mfaToken: mfa, tenantSlug: roleEmail === 'owner@scero.com' ? '' : tenant }) })
-      onAuth(data); toast.success(`Welcome, ${data.user.name}`, { description: `${data.org.name} · ${data.user.role.toUpperCase()} session` })
+      const targetTenant = roleTenant !== undefined ? roleTenant : (targetEmail === 'owner@scero.com' ? '' : tenant)
+      const data = await api('/auth/login', { method: 'POST', body: JSON.stringify({ email: targetEmail, password, mfaToken: mfa, tenantSlug: targetTenant }) })
+      onAuth(data); toast.success(`Welcome, ${data.user.name}`, { description: `${data.org.name} · ${getRoleMeta(data.user.role).label}` })
     } catch (e) { toast.error('Authentication failed', { description: e.message }) } finally { setBusy(false) }
   }
   const doRegister = async () => {
@@ -956,47 +963,66 @@ function LoginGateway({ onClose, onAuth, api }) {
       onAuth(data); toast.success(`Account created`, { description: `Signed in as ${data.user.email} (${data.org.name})` })
     } catch (e) { toast.error('Could not create credentials', { description: e.message }) } finally { setBusy(false) }
   }
+  const quickPortals = [
+    { label: 'Scero HQ Admin (Product Side)', email: 'owner@scero.com', tenant: '', badge: 'HQ' },
+    { label: 'Client Super Admin (Gaussians)', email: 'superadmin@gaussians.com', tenant: 'gaussians', badge: 'L1' },
+    { label: 'Client Manager — HR Team (Gaussians)', email: 'hr.manager@gaussians.com', tenant: 'gaussians', badge: 'L2' },
+    { label: 'Client User — HR Specialist (Gaussians)', email: 'aria@gaussians.com', tenant: 'gaussians', badge: 'L3' },
+    { label: 'External Auditor (Acme · Read-Only)', email: 'auditor@scero.com', tenant: 'acme', badge: 'CPA' },
+  ]
   return (
     <div className="fixed inset-0 z-50 scero-root overflow-y-auto">
       <div className="hero-aura" />
       <button onClick={onClose} className="absolute top-5 left-5 z-30 text-[#6e6e73] hover:text-[#1d1d1f] flex items-center gap-1.5 text-sm"><ArrowLeft size={16} /> Back to site</button>
+      <a href="/admin/" className="absolute top-5 right-5 z-30 btn-outline !py-1.5 !px-3.5 !text-xs"><Layers size={14} className="text-[#0064e0]" /> All 4 Admin Portals</a>
       <div className="relative z-10 min-h-screen flex flex-col items-center justify-center py-16 px-5">
         <Logo size={34} />
         <p className="text-[0.72rem] tracking-[0.14em] uppercase text-[#86868b] font-semibold mt-2 mb-7">Compliance & Operations OS</p>
-        <div className="card-a p-8 w-full max-w-[420px]">
+        <div className="card-a p-8 w-full max-w-[440px]">
           <div className="flex items-center justify-between mb-1">
             <h1 className="text-xl font-semibold text-[#1d1d1f]">{mode === 'login' ? 'Sign in to Scero' : 'Create new credentials'}</h1>
-            <button type="button" onClick={() => { setMode(m => m === 'login' ? 'register' : 'login'); if (mode === 'login') { setEmail(''); setPassword('') } else { setEmail('admin@scero.com'); setPassword('scero') } }} className="text-xs font-medium text-[#0064e0] hover:underline">
+            <button type="button" onClick={() => { setMode(m => m === 'login' ? 'register' : 'login'); if (mode === 'login') { setEmail(''); setPassword('') } else { setEmail('superadmin@gaussians.com'); setTenant('gaussians'); setPassword('scero') } }} className="text-xs font-medium text-[#0064e0] hover:underline">
               {mode === 'login' ? 'Create account' : 'Back to sign in'}
             </button>
           </div>
-          <p className="text-sm text-[#6e6e73] mb-5">{mode === 'login' ? 'Multi-tenant · MFA-protected' : 'Provision a workspace account in this browser'}</p>
+          <p className="text-sm text-[#6e6e73] mb-5">{mode === 'login' ? 'Multi-tenant · 4-tier RBAC · MFA-protected' : 'Provision a workspace account in this browser'}</p>
           <div className="space-y-3.5">
             {mode === 'register' && (
               <>
                 <div><label className="field-label">Full name</label><input className="field" placeholder="Priya Sharma" value={name} onChange={e => setName(e.target.value)} /></div>
-                <div><label className="field-label">Company / Tenant name (optional)</label><input className="field" placeholder="Acme Corporation" value={orgName} onChange={e => setOrgName(e.target.value)} /></div>
+                <div><label className="field-label">Company / Tenant name (optional)</label><input className="field" placeholder="Gaussians Technologies" value={orgName} onChange={e => setOrgName(e.target.value)} /></div>
               </>
             )}
-            <div><label className="field-label">Tenant</label><input className="field" value={tenant} onChange={e => setTenant(e.target.value)} /></div>
+            <div><label className="field-label">Tenant Slug</label><input className="field" value={tenant} onChange={e => setTenant(e.target.value)} /></div>
             <div><label className="field-label">Corporate email</label><input className="field" placeholder="you@company.com" value={email} onChange={e => setEmail(e.target.value)} /></div>
             <div><label className="field-label">Password</label><input type="password" className="field" value={password} onChange={e => setPassword(e.target.value)} /></div>
             {mode === 'login' ? (
               <div><label className="field-label flex items-center gap-1"><Fingerprint size={12} /> MFA token (6 digits)</label><input className="field tracking-[0.3em]" maxLength={6} value={mfa} onChange={e => setMfa(e.target.value)} /></div>
             ) : (
-              <div><label className="field-label">Role</label><select className="field" value={role} onChange={e => setRole(e.target.value)}><option value="admin">Customer Admin</option><option value="auditor">External Auditor (read-only)</option></select></div>
+              <div><label className="field-label">Role</label><select className="field" value={role} onChange={e => setRole(e.target.value)}><option value="org_superadmin">Organization Super Admin</option><option value="auditor">External Auditor (read-only)</option></select></div>
             )}
           </div>
           {mode === 'login' ? (
             <>
-              <button disabled={busy} onClick={() => doLogin(null)} className="btn-blue w-full justify-center mt-5"><LogIn size={16} /> Sign in as Internal Team</button>
-              <button disabled={busy} onClick={() => doLogin('auditor@scero.com')} className="btn-outline w-full justify-center mt-2.5"><Eye size={15} /> External Auditor Portal (read-only)</button>
-              <button disabled={busy} onClick={() => doLogin('owner@scero.com')} className="btn-outline w-full justify-center mt-2 text-xs"><ShieldCheck size={14} /> Platform Superadmin (owner@scero.com)</button>
-              <div className="mt-3 text-[11px] text-[#86868b] text-center">Default logins: <span className="font-mono">admin@scero.com</span>, <span className="font-mono">owner@scero.com</span>, <span className="font-mono">auditor@scero.com</span> · password <span className="font-mono">scero</span></div>
-              <div className="flex items-center gap-3 my-4"><div className="h-px bg-[#e5e5ea] flex-1" /><span className="text-[0.7rem] text-[#86868b]">or continue with SSO</span><div className="h-px bg-[#e5e5ea] flex-1" /></div>
-              <div className="grid grid-cols-3 gap-2">
-                {['Okta', 'Entra', 'Google'].map(s => <button key={s} onClick={() => toast.info(`${s} SSO requires a live IdP backend`, { description: 'Use email/password above or create new credentials.' })} className="text-[0.75rem] font-medium py-2 rounded-lg border border-[#e5e5ea] hover:bg-[#f5f5f7] transition text-[#1d1d1f]">{s}</button>)}
+              <button disabled={busy} onClick={() => doLogin(null)} className="btn-blue w-full justify-center mt-5"><LogIn size={16} /> Sign in</button>
+              <div className="flex items-center gap-3 my-4"><div className="h-px bg-[#e5e5ea] flex-1" /><span className="text-[0.68rem] uppercase tracking-wider font-semibold text-[#86868b]">Quick Portal Demo Access</span><div className="h-px bg-[#e5e5ea] flex-1" /></div>
+              <div className="space-y-1.5">
+                {quickPortals.map(q => (
+                  <button
+                    key={q.email}
+                    disabled={busy}
+                    onClick={() => { setEmail(q.email); setTenant(q.tenant); doLogin(q.email, q.tenant) }}
+                    className="w-full text-left px-3 py-2 rounded-xl border border-[#e5e5ea] hover:border-[#0064e0] hover:bg-[#eef4ff]/60 transition flex items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-[#1d1d1f] truncate">{q.label}</div>
+                      <div className="text-[11px] font-mono text-[#86868b] truncate">{q.email}</div>
+                    </div>
+                    <span className="chip shrink-0">{q.badge}</span>
+                  </button>
+                ))}
               </div>
+              <div className="mt-3 text-[11px] text-[#86868b] text-center">All demo passwords: <span className="font-mono">scero</span> · any 6-digit MFA</div>
             </>
           ) : (
             <button disabled={busy} onClick={doRegister} className="btn-blue w-full justify-center mt-5"><Plus size={16} /> Create Credentials & Sign In</button>
@@ -1151,10 +1177,33 @@ const DS = {
 }
 
 /* ================================================================== OS */
-function OS({ auth, api, onLogout }) {
-  const isAuditor = auth.user.role === 'auditor'
-  const isSuperadmin = auth.user.role === 'superadmin'
-  const visibleApps = Array.isArray(auth.user.apps) ? APPS.filter(a => auth.user.apps.includes(a.id)) : APPS
+function OS({ auth, api, onLogout, onRefreshAuth }) {
+  const role = normalizeRole(auth.user.role)
+  const isAuditor = role === 'auditor'
+  const isPlatformAdmin = role === 'platform_admin'
+  const roleMeta = getRoleMeta(role)
+
+  const effectiveIds = useMemo(() => {
+    if (Array.isArray(auth.effectiveApps)) return auth.effectiveApps
+    if (Array.isArray(auth.user?.effectiveApps)) return auth.user.effectiveApps
+    if (Array.isArray(auth.user?.apps)) return auth.user.apps
+    if (Array.isArray(auth.org?.enabledModules)) return auth.org.enabledModules
+    return APPS.map(a => a.id)
+  }, [auth])
+
+  const visibleApps = useMemo(() => APPS.filter(a => effectiveIds.includes(a.id)), [effectiveIds])
+
+  const initialMode = () => {
+    if (isPlatformAdmin) return 'portal'
+    if (isAuditor) return 'os'
+    if (typeof window !== 'undefined') {
+      const sp = new URLSearchParams(window.location.search)
+      if (sp.get('portal') === '1') return 'portal'
+    }
+    return 'os'
+  }
+
+  const [viewMode, setViewMode] = useState(initialMode)
   const [screen, setScreen] = useState(isAuditor ? { type: 'window', appId: 'hub' } : { type: 'launchpad' })
   const [subId, setSubId] = useState(isAuditor ? 'hub' : null)
   const [store, setStore] = useState({})
@@ -1164,15 +1213,56 @@ function OS({ auth, api, onLogout }) {
   const closeWindow = () => { setMaximized(false); if (isAuditor) { onLogout(); return } setScreen({ type: 'launchpad' }) }
 
   const load = useCallback(async () => {
+    if (isPlatformAdmin) { setLoading(false); return }
     try {
-      const [policies, employees, trainings, calendar, vendors, assets, risks, backups, integrations, audit, summary, controls, crosswalk] = await Promise.all([
+      const [me, policies, employees, trainings, calendar, vendors, assets, risks, backups, integrations, audit, summary, controls, crosswalk] = await Promise.all([
+        api('/auth/me').catch(() => null),
         api('/policies'), api('/employees'), api('/trainings'), api('/calendar'), api('/vendors'), api('/assets'),
         api('/risks'), api('/backups'), api('/integrations'), api('/audit-logs'), api('/compliance/summary'), api('/controls'), api('/crosswalk'),
       ])
+      if (me && onRefreshAuth) onRefreshAuth(me)
       setStore({ policies, employees, trainings, calendar, vendors, assets, risks, backups, integrations, audit, summary, controls, crosswalk })
     } catch (e) { toast.error('Load failed', { description: e.message }) } finally { setLoading(false) }
-  }, [api])
+  }, [api, isPlatformAdmin, onRefreshAuth])
   useEffect(() => { load() }, [load])
+
+  // Deep-link support from Admin Portals: /?os=1&app=<moduleId>
+  useEffect(() => {
+    if (typeof window === 'undefined' || isPlatformAdmin) return
+    const sp = new URLSearchParams(window.location.search)
+    const targetAppId = sp.get('app')
+    if (targetAppId) {
+      const target = APPS.find(a => a.id === targetAppId)
+      if (target && effectiveIds.includes(target.id)) {
+        setViewMode('os')
+        if (target.kind === 'suite' && !isAuditor) {
+          setScreen({ type: 'sub', appId: target.id })
+        } else {
+          setScreen({ type: 'window', appId: target.id })
+          setSubId(target.subapps[0].id)
+        }
+      }
+      window.history.replaceState({}, '', '/')
+    }
+  }, [effectiveIds, isAuditor, isPlatformAdmin])
+
+  const openOSFromPortal = useCallback((targetAppId) => {
+    setViewMode('os')
+    load()
+    if (targetAppId) {
+      const target = APPS.find(a => a.id === targetAppId)
+      if (target) {
+        if (target.kind === 'suite' && !isAuditor) {
+          setScreen({ type: 'sub', appId: target.id })
+        } else {
+          setScreen({ type: 'window', appId: target.id })
+          setSubId(target.subapps[0].id)
+        }
+        return
+      }
+    }
+    setScreen({ type: 'launchpad' })
+  }, [isAuditor, load])
 
   const refreshPolicies = async () => {
     const [policies, audit, summary, controls, crosswalk] = await Promise.all([api('/policies'), api('/audit-logs'), api('/compliance/summary'), api('/controls'), api('/crosswalk')])
@@ -1251,29 +1341,44 @@ function OS({ auth, api, onLogout }) {
     }
   }
 
+  /* Role-based Admin Portals */
+  if (isPlatformAdmin) return <ProductAdminPortal api={api} auth={auth} onLogout={onLogout} />
+  if (viewMode === 'portal' && !isAuditor) {
+    if (role === 'org_superadmin') return <OrgSuperAdminPortal api={api} auth={auth} onLogout={onLogout} onOpenOS={openOSFromPortal} />
+    if (role === 'manager') return <ManagerPortal api={api} auth={auth} onLogout={onLogout} onOpenOS={openOSFromPortal} />
+    if (role === 'user') return <UserPortal api={api} auth={auth} onLogout={onLogout} onOpenOS={openOSFromPortal} />
+  }
+
   /* Launchpad */
-  if (isSuperadmin) return <AdminConsole api={api} auth={auth} onLogout={onLogout} />
   if (screen.type === 'launchpad') {
     return (<div className="scero-root relative overflow-hidden">
       <div className="absolute inset-0 bg-grid bg-grid-fade" />
       <div className="orb-soft orb-blue" style={{ width: 520, height: 520, top: -140, left: -140 }} />
       <div className="orb-soft orb-orange" style={{ width: 440, height: 440, bottom: -160, right: -120 }} />
-      <TopBar auth={auth} onLogout={onLogout} summary={store.summary} />
+      <TopBar auth={auth} onLogout={onLogout} summary={store.summary} onOpenPortal={!isAuditor ? () => setViewMode('portal') : null} portalLabel={roleMeta.portalName} />
       <div className="relative max-w-6xl mx-auto px-5 pt-24 pb-20">
         <div className="text-center mb-12">
           <div className="flex justify-center mb-3"><SceroMark size={46} /></div>
           <h1 className="text-3xl font-semibold tracking-tight text-[#1d1d1f]">scero <span className="brand-word">OS</span></h1>
-          <p className={`${muted} mt-1.5 text-sm`}>Compliance & Operations workspace · {auth.org.name}</p>
+          <p className={`${muted} mt-1.5 text-sm`}>Compliance & Operations workspace · {auth.org.name} · {visibleApps.length} authorized module{visibleApps.length === 1 ? '' : 's'}</p>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-x-6 gap-y-9 justify-items-center">
-          {visibleApps.map(a => (
-            <button key={a.id} onClick={() => openApp(a)} className="app-item flex flex-col items-center gap-2.5 group">
-              <div className={`app-icon-tile ${a.grad}`}><a.icon size={34} className="text-white" strokeWidth={1.8} /></div>
-              <span className="text-[0.82rem] font-medium text-[#1d1d1f] text-center leading-tight">{a.label}</span>
-              <span className="chip">{a.badge}</span>
-            </button>
-          ))}
-        </div>
+        {visibleApps.length ? (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-x-6 gap-y-9 justify-items-center">
+            {visibleApps.map(a => (
+              <button key={a.id} onClick={() => openApp(a)} className="app-item flex flex-col items-center gap-2.5 group">
+                <div className={`app-icon-tile ${a.grad}`}><a.icon size={34} className="text-white" strokeWidth={1.8} /></div>
+                <span className="text-[0.82rem] font-medium text-[#1d1d1f] text-center leading-tight">{a.label}</span>
+                <span className="chip">{a.badge}</span>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="card-plain max-w-md mx-auto p-8 text-center">
+            <div className="font-semibold text-[#1d1d1f]">No modules granted yet</div>
+            <p className="text-xs text-[#6e6e73] mt-1.5">Visit your {roleMeta.portalName} to request module access.</p>
+            <button onClick={() => setViewMode('portal')} className="btn-blue mt-4 !py-2 !px-4 !text-xs">Open {roleMeta.portalName}</button>
+          </div>
+        )}
       </div>
       <Copilot api={api} context="the Scero OS home screen" />
     </div>)
@@ -1283,7 +1388,7 @@ function OS({ auth, api, onLogout }) {
   if (screen.type === 'sub') {
     return (<div className="scero-root">
       <button onClick={() => setScreen({ type: 'launchpad' })} className="fixed top-5 left-5 z-30 btn-outline !py-2 !px-4 !text-sm"><ArrowLeft size={16} /> Home</button>
-      <TopBar auth={auth} onLogout={onLogout} summary={store.summary} />
+      <TopBar auth={auth} onLogout={onLogout} summary={store.summary} onOpenPortal={!isAuditor ? () => setViewMode('portal') : null} portalLabel={roleMeta.portalName} />
       <div className="max-w-4xl mx-auto px-5 pt-24 pb-20">
         <div className="text-center mb-10">
           <div className={`w-16 h-16 rounded-2xl ${app.grad} mx-auto flex items-center justify-center mb-4 shadow-lg`}><app.icon size={30} className="text-white" /></div>
@@ -1339,13 +1444,19 @@ function OS({ auth, api, onLogout }) {
 }
 
 /* Sub-components */
-function TopBar({ auth, onLogout, summary }) {
+function TopBar({ auth, onLogout, summary, onOpenPortal, portalLabel }) {
+  const roleMeta = getRoleMeta(auth.user.role)
   return (
-    <div className="fixed top-5 right-5 z-30 flex items-center gap-2.5">
+    <div className="fixed top-5 right-5 z-30 flex items-center gap-2.5 flex-wrap justify-end">
+      {onOpenPortal && (
+        <button onClick={onOpenPortal} className="btn-blue !py-2 !px-3.5 !text-xs shadow-sm">
+          <ShieldCheck size={14} /> {portalLabel || roleMeta.portalName}
+        </button>
+      )}
       <div className="card-plain bg-white px-3.5 py-2 flex items-center gap-2 text-xs text-[#1a7f4b] font-medium"><span className="pulse-dot" /> {summary ? `${summary.overall}% compliant` : 'live'}</div>
       <div className="card-plain bg-white px-3 py-1.5 flex items-center gap-2 text-xs">
         <div className="w-6 h-6 rounded-full grad-brand flex items-center justify-center text-[10px] font-bold text-white">{auth.user.name.split(' ').map(n => n[0]).join('').slice(0, 2)}</div>
-        <div className="leading-tight"><div className="text-[#1d1d1f] font-medium">{auth.user.name}</div><div className={`${muted} uppercase text-[9px]`}>{auth.user.role}</div></div>
+        <div className="leading-tight"><div className="text-[#1d1d1f] font-medium">{auth.user.name}</div><div className={`${muted} uppercase text-[9px]`}>{roleMeta.short}</div></div>
         <button onClick={onLogout} className="ml-1 text-[#86868b] hover:text-[#c0392b]"><Power size={14} /></button>
       </div>
     </div>
@@ -1579,109 +1690,6 @@ function PolicyDoc({ policy, onClose, onToggle, isAuditor }) {
   )
 }
 
-/* ================================================================== SCERO ADMIN */
-function AdminConsole({ api, auth, onLogout }) {
-  const [customers, setCustomers] = useState([])
-  const [users, setUsers] = useState([])
-  const [sel, setSel] = useState(null)
-  const [cust, setCust] = useState({ name: '', slug: '' })
-  const [u, setU] = useState({ name: '', email: '', password: 'scero', role: 'admin', apps: APPS.map(a => a.id) })
-  const [busy, setBusy] = useState(false)
-  const load = useCallback(async () => {
-    try { const [c, us] = await Promise.all([api('/admin/customers'), api('/admin/users')]); setCustomers(c); setUsers(us); if (!sel && c.length) setSel(c[0].id) } catch (e) { toast.error('Load failed', { description: e.message }) }
-  }, [api, sel])
-  useEffect(() => { load() }, [])
-  const createCustomer = async () => {
-    if (!cust.name || !cust.slug) { toast.error('Name and slug required'); return }
-    setBusy(true)
-    try { const r = await api('/admin/customers', { method: 'POST', body: JSON.stringify(cust) }); toast.success('Customer created', { description: `${r.name} provisioned with baseline controls` }); setCust({ name: '', slug: '' }); setSel(r.id); await load() }
-    catch (e) { toast.error('Failed', { description: e.message }) } finally { setBusy(false) }
-  }
-  const createUser = async () => {
-    if (!u.name || !u.email || !sel) { toast.error('Select a customer and add name + email'); return }
-    setBusy(true)
-    try { await api('/admin/users', { method: 'POST', body: JSON.stringify({ ...u, org_id: sel, apps: u.role === 'auditor' ? ['hub', 'grc', 'pol'] : u.apps }) }); toast.success('Account created', { description: `${u.role} for ${customers.find(c => c.id === sel)?.name}` }); setU({ name: '', email: '', password: 'scero', role: 'admin', apps: APPS.map(a => a.id) }); await load() }
-    catch (e) { toast.error('Failed', { description: e.message }) } finally { setBusy(false) }
-  }
-  const toggleApp = (id) => setU(s => ({ ...s, apps: s.apps.includes(id) ? s.apps.filter(x => x !== id) : [...s.apps, id] }))
-  const orgUsers = users.filter(x => x.org_id === sel)
-  return (
-    <div className="scero-root min-h-screen">
-      <div className="border-b border-[#e5e5ea] bg-white sticky top-0 z-30">
-        <div className="max-w-7xl mx-auto px-5 md:px-8 h-16 flex items-center gap-3">
-          <SceroMark size={30} /><span className="font-bold text-lg text-[#1d1d1f]">scero <span className="brand-word">Admin</span></span>
-          <span className="chip ml-2">Platform Control Plane</span>
-          <div className="ml-auto flex items-center gap-3 text-sm">
-            <span className="text-[#6e6e73]">{auth.user.name}</span>
-            <button onClick={onLogout} className="win-btn win-close !w-auto px-3 gap-1.5 text-xs font-medium"><Power size={13} /> Sign out</button>
-          </div>
-        </div>
-      </div>
-      <div className="max-w-7xl mx-auto px-5 md:px-8 py-8">
-        <h1 className="text-2xl font-bold text-[#1d1d1f]">Customer Provisioning</h1>
-        <p className="text-[#6e6e73] mt-1">Create customer tenants, issue admin and external-auditor accounts, and grant role-based access to each app.</p>
-        <div className="grid lg:grid-cols-3 gap-6 mt-6">
-          {/* Customers */}
-          <div className="lg:col-span-1 space-y-4">
-            <div className="card-a p-5">
-              <div className="font-semibold text-[#1d1d1f] mb-3 flex items-center gap-2"><Building2 size={16} className="text-[#0064e0]" /> New customer</div>
-              <label className="field-label">Company name</label><input className="field mb-2" value={cust.name} onChange={e => setCust({ ...cust, name: e.target.value, slug: e.target.value.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 20) })} />
-              <label className="field-label">Tenant slug</label><input className="field" value={cust.slug} onChange={e => setCust({ ...cust, slug: e.target.value })} />
-              <button disabled={busy} onClick={createCustomer} className="btn-blue w-full justify-center mt-3 !py-2.5 text-sm"><Plus size={15} /> Provision tenant</button>
-            </div>
-            <div className="card-a p-3">
-              <div className="text-[0.72rem] uppercase tracking-wide text-[#86868b] font-semibold px-2 py-1">Customers ({customers.length})</div>
-              {customers.map(c => (
-                <button key={c.id} onClick={() => setSel(c.id)} className={`w-full text-left px-3 py-2.5 rounded-xl mb-1 flex items-center justify-between transition ${sel === c.id ? 'bg-[#eef4ff]' : 'hover:bg-[#f5f5f7]'}`}>
-                  <span><span className="font-medium text-[#1d1d1f] text-sm">{c.name}</span><span className="block text-xs text-[#86868b]">{c.slug} · {c.plan}</span></span>
-                  <span className="chip">{c.users} users</span>
-                </button>
-              ))}
-            </div>
-          </div>
-          {/* Users + access */}
-          <div className="lg:col-span-2 space-y-4">
-            <div className="card-a p-5">
-              <div className="font-semibold text-[#1d1d1f] mb-3 flex items-center gap-2"><KeyRound size={16} className="text-[#0064e0]" /> Create account for {sel ? customers.find(c => c.id === sel)?.name : '…'}</div>
-              <div className="grid sm:grid-cols-2 gap-3">
-                <div><label className="field-label">Full name</label><input className="field" value={u.name} onChange={e => setU({ ...u, name: e.target.value })} /></div>
-                <div><label className="field-label">Email</label><input className="field" value={u.email} onChange={e => setU({ ...u, email: e.target.value })} /></div>
-                <div><label className="field-label">Temp password</label><input className="field" value={u.password} onChange={e => setU({ ...u, password: e.target.value })} /></div>
-                <div><label className="field-label">Role</label><select className="field" value={u.role} onChange={e => setU({ ...u, role: e.target.value })}><option value="admin">Customer Admin</option><option value="auditor">External Auditor (read-only)</option></select></div>
-              </div>
-              {u.role === 'admin' && (<div className="mt-4">
-                <div className="field-label flex items-center justify-between">App & module access <button onClick={() => setU(s => ({ ...s, apps: s.apps.length === APPS.length ? [] : APPS.map(a => a.id) }))} className="text-[#0064e0] normal-case font-medium">{u.apps.length === APPS.length ? 'Clear all' : 'Select all'}</button></div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-1">
-                  {APPS.map(a => (
-                    <label key={a.id} className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs cursor-pointer transition ${u.apps.includes(a.id) ? 'border-[#0064e0] bg-[#eef4ff]' : 'border-[#e5e5ea] hover:bg-[#f5f5f7]'}`}>
-                      <input type="checkbox" checked={u.apps.includes(a.id)} onChange={() => toggleApp(a.id)} className="accent-[#0064e0]" />
-                      <span className={`w-6 h-6 rounded-md ${a.grad} flex items-center justify-center shrink-0`}><a.icon size={12} className="text-white" /></span>
-                      <span className="text-[#1d1d1f] leading-tight">{a.label}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>)}
-              {u.role === 'auditor' && <div className="mt-3 text-xs text-[#b76e00] flex items-center gap-2"><Eye size={13} /> Auditors receive read-only access to the Compliance Hub, Controls & Evidence, and Policies.</div>}
-              <button disabled={busy || !sel} onClick={createUser} className="btn-blue w-full justify-center mt-4 !py-2.5 text-sm"><Plus size={15} /> Create account & grant access</button>
-            </div>
-            <div className="card-a p-5">
-              <div className="font-semibold text-[#1d1d1f] mb-3">Accounts for {sel ? customers.find(c => c.id === sel)?.name : '…'} ({orgUsers.length})</div>
-              {orgUsers.length === 0 && <div className="text-sm text-[#86868b]">No accounts yet.</div>}
-              {orgUsers.map(x => (
-                <div key={x.id} className="flex items-center justify-between py-2.5 border-b border-[#f0f0f2] last:border-0">
-                  <div><div className="text-sm font-medium text-[#1d1d1f]">{x.name} <span className="text-[#86868b] font-normal">· {x.email}</span></div><div className="text-xs text-[#86868b] mt-0.5">Access: {Array.isArray(x.apps) ? `${x.apps.length} apps` : 'All apps'}</div></div>
-                  <span className={`status-pill ${x.role === 'auditor' ? 'pill-amber' : 'pill-blue'}`}>{x.role}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-
 /* ================================================================== ROOT */
 function App() {
   const [auth, setAuth] = useState(null)
@@ -1691,11 +1699,19 @@ function App() {
   const publicApi = useApi(null)
   useEffect(() => { const saved = typeof window !== 'undefined' ? localStorage.getItem('scero_auth') : null; if (saved) { try { const a = JSON.parse(saved); setAuth(a); setToken(a.token) } catch { } } }, [])
   const onAuth = (data) => { setAuth(data); setToken(data.token); setShowLogin(false); try { localStorage.setItem('scero_auth', JSON.stringify(data)) } catch { } }
+  const onRefreshAuth = useCallback((fresh) => {
+    setAuth(prev => {
+      if (!prev) return prev
+      const merged = { ...prev, ...fresh }
+      try { localStorage.setItem('scero_auth', JSON.stringify(merged)) } catch { }
+      return merged
+    })
+  }, [])
   const onLogout = () => { setAuth(null); setToken(null); try { localStorage.removeItem('scero_auth') } catch { } }
   return (
     <div>
       <Toaster theme="light" position="top-right" richColors />
-      {auth ? <OS auth={auth} api={api} onLogout={onLogout} /> : <Marketing onLaunch={() => setShowLogin(true)} />}
+      {auth ? <OS auth={auth} api={api} onLogout={onLogout} onRefreshAuth={onRefreshAuth} /> : <Marketing onLaunch={() => setShowLogin(true)} />}
       {showLogin && !auth && <LoginGateway onClose={() => setShowLogin(false)} onAuth={onAuth} api={publicApi} />}
     </div>
   )

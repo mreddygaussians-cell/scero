@@ -5,6 +5,7 @@ import crypto from 'crypto'
 import { handleResilience } from '@/lib/scero/resilience'
 import { handlePublicTrust, handleTrustAdmin } from '@/lib/scero/trust'
 import { handleCopilot } from '@/lib/scero/copilot'
+import { handleAdminPortals } from '@/lib/scero/adminApi'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -344,9 +345,9 @@ async function handleRoute(request, { params }) {
       return json({ id: user.id, org_id: user.org_id, email: user.email, name: user.name, role: user.role, apps: user.apps })
     }
 
-    // ---- NEW MODULES: Business Resilience, Trust Center admin, Gemini Copilot ----
-    const modCtx = { db, path, method, request, auth, orgId, json, writeAudit, isAuditor }
-    const modRes = (await handleResilience(modCtx)) || (await handleTrustAdmin(modCtx)) || (await handleCopilot(modCtx))
+    // ---- NEW MODULES: Admin Portals, Business Resilience, Trust Center admin, Gemini Copilot ----
+    const modCtx = { db, path, method, request, auth, orgId, json, writeAudit, isAuditor, seedOrgBaseline }
+    const modRes = (await handleAdminPortals(modCtx)) || (await handleResilience(modCtx)) || (await handleTrustAdmin(modCtx)) || (await handleCopilot(modCtx))
     if (modRes) return modRes
 
     // ---- READ ENDPOINTS ----
