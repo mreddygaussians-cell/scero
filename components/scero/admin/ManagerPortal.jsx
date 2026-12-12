@@ -19,7 +19,7 @@ export function ManagerPortal({ auth, api, onLogout, onOpenOS }) {
 
   // Add Team User modal
   const [showAddUser, setShowAddUser] = useState(false)
-  const [newUser, setNewUser] = useState({ name: '', email: '', title: '', password: 'scero', groupId: '', apps: [] })
+  const [newUser, setNewUser] = useState({ name: '', email: '', title: '', password: '', groupId: '', apps: [] })
 
   // Edit User Module Access modal
   const [accessUser, setAccessUser] = useState(null)
@@ -61,7 +61,7 @@ export function ManagerPortal({ auth, api, onLogout, onOpenOS }) {
 
   const openAddUserModal = () => {
     setNewUser({
-      name: '', email: '', title: '', password: 'scero',
+      name: '', email: '', title: '', password: '',
       groupId: primaryGroup?.id || '',
       apps: [...allowedMods],
     })

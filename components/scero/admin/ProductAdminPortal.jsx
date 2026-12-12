@@ -38,7 +38,7 @@ export function ProductAdminPortal({ auth, api, onLogout }) {
     name: '', slug: '', industry: 'SaaS & Technology', region: 'India (Mumbai)',
     plan: 'Custom', cycle: 'annual', seatLimit: 50, status: 'active', paymentStatus: 'Paid',
     enabledModules: [...PLAN_TIERS.Enterprise.includedModules],
-    superAdminName: '', superAdminEmail: '', superAdminPassword: 'scero', billingEmail: '',
+    superAdminName: '', superAdminEmail: '', superAdminPassword: '', billingEmail: '',
   })
   const [busy, setBusy] = useState(false)
 
@@ -48,7 +48,7 @@ export function ProductAdminPortal({ auth, api, onLogout }) {
 
   // Allot account modal
   const [showAddUser, setShowAddUser] = useState(false)
-  const [newUser, setNewUser] = useState({ name: '', email: '', title: 'Organization Super Admin', role: 'org_superadmin', password: 'scero' })
+  const [newUser, setNewUser] = useState({ name: '', email: '', title: 'Organization Super Admin', role: 'org_superadmin', password: '' })
 
   // Issue Invoice modal
   const [showAddInv, setShowAddInv] = useState(false)
@@ -195,7 +195,7 @@ export function ProductAdminPortal({ auth, api, onLogout }) {
         name: '', slug: '', industry: 'SaaS & Technology', region: 'India (Mumbai)',
         plan: 'Custom', cycle: 'annual', seatLimit: 50, status: 'active', paymentStatus: 'Paid',
         enabledModules: [...PLAN_TIERS.Enterprise.includedModules],
-        superAdminName: '', superAdminEmail: '', superAdminPassword: 'scero', billingEmail: '',
+        superAdminName: '', superAdminEmail: '', superAdminPassword: '', billingEmail: '',
       })
       await load()
     } catch (e) {
@@ -215,7 +215,7 @@ export function ProductAdminPortal({ auth, api, onLogout }) {
       await api(`/hq/orgs/${selectedOrg.id}/users`, { method: 'POST', body: JSON.stringify(newUser) })
       toast.success('Account allotted', { description: `${newUser.email} added to ${selectedOrg.name}` })
       setShowAddUser(false)
-      setNewUser({ name: '', email: '', title: 'Organization Super Admin', role: 'org_superadmin', password: 'scero' })
+      setNewUser({ name: '', email: '', title: 'Organization Super Admin', role: 'org_superadmin', password: '' })
       await load()
     } catch (e) {
       toast.error('Failed to allot account', { description: e.message })
@@ -290,7 +290,7 @@ export function ProductAdminPortal({ auth, api, onLogout }) {
       enabledModules: [...PLAN_TIERS.Enterprise.includedModules],
       superAdminName: lead.name,
       superAdminEmail: lead.email,
-      superAdminPassword: 'scero',
+      superAdminPassword: '',
       billingEmail: lead.email,
     })
     setShowCreateOrg(true)

@@ -6,6 +6,7 @@ import { handleResilience } from '@/lib/scero/resilience'
 import { handlePublicTrust, handleTrustAdmin } from '@/lib/scero/trust'
 import { handleCopilot } from '@/lib/scero/copilot'
 import { handleAdminPortals } from '@/lib/scero/adminApi'
+import { hashPassword, verifyPassword } from '@/lib/scero/hash'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -183,9 +184,9 @@ async function seedAll(db) {
   await db.collection('organizations').insertOne({ id: orgId, name: 'Acme Corporation', slug: 'acme', plan: 'Enterprise', created_at: new Date() })
 
   const users = [
-    { id: uuidv4(), org_id: 'PLATFORM', email: 'owner@scero.com', password: 'scero', name: 'Scero Platform Admin', role: 'superadmin', mfaEnabled: true, apps: null },
-    { id: uuidv4(), org_id: orgId, email: 'admin@scero.com', password: 'scero', name: 'Sarah Connor', role: 'admin', mfaEnabled: true, apps: null },
-    { id: uuidv4(), org_id: orgId, email: 'auditor@scero.com', password: 'scero', name: 'External Auditor (CPA)', role: 'auditor', mfaEnabled: true, apps: null }
+    { id: uuidv4(), org_id: 'PLATFORM', email: 'owner@scero.com', passwordHash: '006334d0b9a8a4b4410a519f661a8d1eeeec27569aa8aff7911a90f63bf0e595', name: 'Scero Platform Admin', role: 'platform_admin', mfaEnabled: true, apps: null },
+    { id: uuidv4(), org_id: orgId, email: 'admin@scero.com', passwordHash: '001cadb111c95dfb597cdf3d60a48f02fdd5c92258b1ac8c7f4b15008c9d04d4', name: 'Sarah Connor', role: 'org_superadmin', mfaEnabled: true, apps: null },
+    { id: uuidv4(), org_id: orgId, email: 'auditor@scero.com', passwordHash: 'c895efa06eeec3105ec9b4e1acf5d2ac4e3ce28a426a87068d89fabbcb03cd7f', name: 'External Auditor (CPA)', role: 'auditor', mfaEnabled: true, apps: null }
   ]
   await db.collection('users').insertMany(users)
   await seedOrgBaseline(db, orgId)
@@ -244,7 +245,7 @@ async function handleRoute(request, { params }) {
       const body = await request.json()
       const { email, password, mfaToken, tenantSlug } = body || {}
       const user = await db.collection('users').findOne({ email: (email || '').toLowerCase().trim() })
-      if (!user || user.password !== password) return json({ error: 'Invalid credentials' }, 401)
+      if (!user || !verifyPassword(user, password)) return json({ error: 'Invalid credentials' }, 401)
       if (user.mfaEnabled && (!mfaToken || String(mfaToken).replace(/\s/g,'').length < 6)) {
         return json({ error: 'MFA token required (6 digits)' }, 401)
       }
@@ -335,11 +336,12 @@ async function handleRoute(request, { params }) {
     if (route === '/admin/users' && method === 'POST') {
       if (!isSuperadmin) return json({ error: 'Superadmin only' }, 403)
       const b = await request.json().catch(() => ({}))
-      if (!b.email || !b.name || !b.org_id || !b.role) return json({ error: 'org_id, name, email and role required' }, 400)
+      if (!b.email || !b.name || !b.org_id || !b.role || !String(b.password || '').trim()) return json({ error: 'org_id, name, email, password and role required' }, 400)
       const org = await db.collection('organizations').findOne({ id: b.org_id })
       if (!org) return json({ error: 'Customer not found' }, 404)
-      if (await db.collection('users').findOne({ email: b.email.toLowerCase().trim() })) return json({ error: 'Email already exists' }, 400)
-      const user = { id: uuidv4(), org_id: b.org_id, email: b.email.toLowerCase().trim(), password: b.password || 'scero', name: b.name, role: b.role, mfaEnabled: true, apps: Array.isArray(b.apps) ? b.apps : null, subapps: b.subapps || null }
+      const normalizedEmail = b.email.toLowerCase().trim()
+      if (await db.collection('users').findOne({ email: normalizedEmail })) return json({ error: 'Email already exists' }, 400)
+      const user = { id: uuidv4(), org_id: b.org_id, email: normalizedEmail, passwordHash: hashPassword(normalizedEmail, String(b.password)), name: b.name, role: b.role, mfaEnabled: true, apps: Array.isArray(b.apps) ? b.apps : null, subapps: b.subapps || null }
       await db.collection('users').insertOne(user)
       await writeAudit(db, b.org_id, auth.email, 'USER_CREATE', user.email, `${b.role} account created for ${org.name} with access to ${user.apps ? user.apps.length + ' apps' : 'all apps'}`)
       return json({ id: user.id, org_id: user.org_id, email: user.email, name: user.name, role: user.role, apps: user.apps })

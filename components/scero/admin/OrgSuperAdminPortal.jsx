@@ -26,7 +26,7 @@ export function OrgSuperAdminPortal({ auth, api, onLogout, onOpenOS }) {
   const [groupModal, setGroupModal] = useState(null)
   // User modal
   const [showAddUser, setShowAddUser] = useState(false)
-  const [newUser, setNewUser] = useState({ name: '', email: '', title: '', role: 'manager', groupId: '', password: 'scero' })
+  const [newUser, setNewUser] = useState({ name: '', email: '', title: '', role: 'manager', groupId: '', password: '' })
   // Task / Data Request modal
   const [showTaskModal, setShowTaskModal] = useState(false)
   const [newTask, setNewTask] = useState({ kind: 'task', title: '', description: '', assigneeId: '', moduleId: 'hr', controlId: '', priority: 'High', dueDate: '', requiredArtifact: '' })
@@ -89,7 +89,7 @@ export function OrgSuperAdminPortal({ auth, api, onLogout, onOpenOS }) {
       await api('/org/users', { method: 'POST', body: JSON.stringify(newUser) })
       toast.success('Account created', { description: `${newUser.name} (${newUser.role}) added & synced to HR Registry` })
       setShowAddUser(false)
-      setNewUser({ name: '', email: '', title: '', role: 'manager', groupId: '', password: 'scero' })
+      setNewUser({ name: '', email: '', title: '', role: 'manager', groupId: '', password: '' })
       await load()
     } catch (e) { toast.error('Failed to add user', { description: e.message }) } finally { setBusy(false) }
   }

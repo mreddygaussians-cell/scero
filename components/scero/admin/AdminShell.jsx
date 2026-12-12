@@ -235,35 +235,13 @@ export function AdminShell({
 /* ============================================================================
    DIRECT ROUTE GUARD & ROLE LOGIN GATE (for /admin/hq, /admin/org, /admin/manager, /admin/user)
    ============================================================================ */
-const ROLE_DEMO_ACCOUNTS = {
-  platform_admin: [
-    { label: 'Scero HQ Platform Admin', email: 'owner@scero.com', tenant: '', desc: 'Manage all clients, modules, super admins & billing' },
-  ],
-  org_superadmin: [
-    { label: 'Gaussians Super Admin (Ananya Rao)', email: 'superadmin@gaussians.com', tenant: 'gaussians', desc: '11 purchased modules · 3 groups · 6 staff' },
-    { label: 'Acme Super Admin (Sarah Connor)', email: 'admin@scero.com', tenant: 'acme', desc: 'All 19 modules · Scale plan' },
-    { label: 'Northwind Super Admin (Elena Rostova)', email: 'admin@northwind.io', tenant: 'northwind', desc: '6 modules · Growth trial' },
-  ],
-  manager: [
-    { label: 'Gaussians HR Manager (Priya Nair)', email: 'hr.manager@gaussians.com', tenant: 'gaussians', desc: 'HR & People Ops · 4 group modules' },
-    { label: 'Gaussians Eng Manager (Rohan Kulkarni)', email: 'eng.manager@gaussians.com', tenant: 'gaussians', desc: 'Cloud & Security · 5 group modules' },
-    { label: 'Acme HR Manager (Marcus Vance)', email: 'manager@scero.com', tenant: 'acme', desc: 'HR & Training Governance' },
-  ],
-  user: [
-    { label: 'Aria Montgomery (HR Specialist · Gaussians)', email: 'aria@gaussians.com', tenant: 'gaussians', desc: 'HR & Trainings · 2 open tasks' },
-    { label: 'David Chen (Cloud Engineer · Gaussians)', email: 'david@gaussians.com', tenant: 'gaussians', desc: 'IAM, Asset & Resilience' },
-    { label: 'Aria Montgomery (Acme User)', email: 'user@scero.com', tenant: 'acme', desc: 'HR & Trainings' },
-  ],
-}
-
 export function PortalRouteWrapper({ requiredRole, portalName, portalSubtitle, children }) {
   const [auth, setAuth] = useState(null)
   const [ready, setReady] = useState(false)
-  const demos = ROLE_DEMO_ACCOUNTS[requiredRole] || []
-  const [email, setEmail] = useState(demos[0]?.email || '')
-  const [password, setPassword] = useState('scero')
-  const [tenant, setTenant] = useState(demos[0]?.tenant || '')
-  const [mfa, setMfa] = useState('123456')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [tenant, setTenant] = useState('')
+  const [mfa, setMfa] = useState('')
   const [busy, setBusy] = useState(false)
 
   const token = auth?.token || null
@@ -281,7 +259,10 @@ export function PortalRouteWrapper({ requiredRole, portalName, portalSubtitle, c
               setAuth(merged)
               window.localStorage.setItem('scero_auth', JSON.stringify(merged))
             })
-            .catch(() => setAuth(parsed))
+            .catch(() => {
+              setAuth(null)
+              window.localStorage.removeItem('scero_auth')
+            })
             .finally(() => setReady(true))
           return
         }
@@ -290,16 +271,20 @@ export function PortalRouteWrapper({ requiredRole, portalName, portalSubtitle, c
     setReady(true)
   }, [])
 
-  const doLogin = async (customEmail, customTenant) => {
+  const doLogin = async () => {
+    if (!email.trim() || !password) {
+      toast.error('Work email and password are required')
+      return
+    }
     setBusy(true)
     try {
       const data = await requestApi(API, '/auth/login', {
         method: 'POST',
         body: JSON.stringify({
-          email: customEmail ?? email,
+          email: email.trim(),
           password,
           mfaToken: mfa,
-          tenantSlug: customTenant !== undefined ? customTenant : tenant,
+          tenantSlug: requiredRole === 'platform_admin' ? '' : tenant.trim(),
         }),
       })
       setAuth(data)
@@ -375,48 +360,26 @@ export function PortalRouteWrapper({ requiredRole, portalName, portalSubtitle, c
               {requiredRole !== 'platform_admin' && (
                 <div>
                   <label className="field-label">Organization Slug</label>
-                  <input className="field" placeholder="gaussians or acme" value={tenant} onChange={e => setTenant(e.target.value)} />
+                  <input className="field" placeholder="your-organization" value={tenant} onChange={e => setTenant(e.target.value)} />
                 </div>
               )}
               <div>
                 <label className="field-label">Work Email</label>
-                <input className="field" value={email} onChange={e => setEmail(e.target.value)} />
+                <input className="field" type="email" placeholder="you@company.com" value={email} onChange={e => setEmail(e.target.value)} />
               </div>
               <div>
                 <label className="field-label">Password</label>
-                <input type="password" className="field" value={password} onChange={e => setPassword(e.target.value)} />
+                <input type="password" className="field" placeholder="Enter your password" value={password} onChange={e => setPassword(e.target.value)} />
               </div>
               <div>
                 <label className="field-label flex items-center gap-1"><Fingerprint size={12} /> MFA Token (6 digits)</label>
-                <input className="field tracking-[0.28em]" maxLength={6} value={mfa} onChange={e => setMfa(e.target.value)} />
+                <input className="field tracking-[0.28em]" maxLength={6} placeholder="000000" value={mfa} onChange={e => setMfa(e.target.value)} />
               </div>
             </div>
 
-            <button disabled={busy} onClick={() => doLogin()} className="btn-blue w-full justify-center mt-5">
+            <button disabled={busy} onClick={doLogin} className="btn-blue w-full justify-center mt-5">
               <LogIn size={16} /> {busy ? 'Authenticating…' : `Enter ${portalName}`}
             </button>
-
-            {demos.length > 0 && (
-              <div className="mt-5 pt-4 border-t border-[#ececed]">
-                <div className="text-[11px] uppercase tracking-wider font-semibold text-[#86868b] mb-2">Quick Demo Credentials (password: scero)</div>
-                <div className="space-y-1.5">
-                  {demos.map(d => (
-                    <button
-                      key={d.email}
-                      disabled={busy}
-                      onClick={() => { setEmail(d.email); setTenant(d.tenant); doLogin(d.email, d.tenant) }}
-                      className="w-full text-left px-3 py-2 rounded-xl border border-[#e5e5ea] hover:border-[#0064e0] hover:bg-[#eef4ff]/50 transition flex items-center justify-between gap-2"
-                    >
-                      <div className="min-w-0">
-                        <div className="text-xs font-semibold text-[#1d1d1f] truncate">{d.label}</div>
-                        <div className="text-[11px] text-[#6e6e73] truncate">{d.email} · {d.desc}</div>
-                      </div>
-                      <ArrowRight size={14} className="text-[#0064e0] shrink-0" />
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
           </div>
         </div>
       </div>

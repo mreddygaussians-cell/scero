@@ -11,7 +11,7 @@ const PORTALS = [
     badge: 'Platform Owner',
     grad: 'grad-brand',
     icon: ShieldCheck,
-    cred: 'owner@scero.com / scero',
+    accessNote: 'Platform owner credentials required',
     desc: 'Single platform credential to provision multiple client organizations (e.g., Gaussians, Acme, Northwind), allot Organization Super Admins, toggle purchased modules ON/OFF per client, manage SaaS billing & invoices, approve upgrade requests, and convert inbound leads.',
     features: ['Multi-client tenant provisioning', 'Per-org 19-module licensing switches', 'SaaS billing, MRR & invoices ledger', 'Super Admin allotment & suspension'],
   },
@@ -22,7 +22,7 @@ const PORTALS = [
     badge: 'Org Super Admin',
     grad: 'grad-blue',
     icon: Building2,
-    cred: 'superadmin@gaussians.com · tenant: gaussians',
+    accessNote: 'Organization Super Admin credentials required',
     desc: 'Full control over a single client organization. Create Manager Groups (HR, Engineering, Legal), allocate org-purchased modules per group, approve Manager module requests, escalate unpurchased modules to Scero HQ, assign tasks/data requests, and audit org compliance.',
     features: ['Manager Groups & module scoping', 'Approve/escalate Manager requests', 'Org users, seats & billing overview', 'Task & compliance evidence dispatch'],
   },
@@ -33,7 +33,7 @@ const PORTALS = [
     badge: 'Manager',
     grad: 'grad-amber',
     icon: FolderKanban,
-    cred: 'hr.manager@gaussians.com · tenant: gaussians',
+    accessNote: 'Department Manager credentials required',
     desc: 'Scoped to the manager’s department group (e.g., HR & People Ops). Add or remove team users, grant user access strictly within the group’s modules, approve User access requests, raise module requests to Super Admin, and assign/verify team tasks & data requests.',
     features: ['Add/remove team users & sync HR', 'Per-user module access matrix', 'Raise module requests to Super Admin', 'Verify team evidence & track trainings'],
   },
@@ -44,7 +44,7 @@ const PORTALS = [
     badge: 'Team Member',
     grad: 'grad-emerald',
     icon: User,
-    cred: 'aria@gaussians.com · tenant: gaussians',
+    accessNote: 'Authorized Team Member credentials required',
     desc: 'Focused operational workspace for employees. Launch only the Scero OS modules granted by their Manager, complete assigned tasks, submit required compliance data & evidence, finish LMS trainings, attest policies, and request additional module access.',
     features: ['Authorized Scero OS app launchpad', 'Submit tasks & compliance data packs', 'Complete trainings & attest policies', 'Request module access from Manager'],
   },
@@ -75,7 +75,7 @@ export default function AdminPortalsHub() {
             One Platform.<br /><span className="brand-word">Four Synchronized Portals.</span>
           </h1>
           <p className="mt-4 text-base text-[#6e6e73] leading-relaxed">
-            Every module toggle in Scero HQ propagates live to Organization Super Admins, Manager Groups, Team Users, and the Scero OS Launchpad. All demo accounts use password <span className="font-mono text-[#1d1d1f] font-semibold">scero</span> and any 6-digit MFA token.
+            Every module toggle in Scero HQ propagates live to Organization Super Admins, Manager Groups, Team Users, and the Scero OS Launchpad. Sign in with your role-scoped MFA credentials to access your portal.
           </p>
         </div>
 
@@ -101,7 +101,7 @@ export default function AdminPortalsHub() {
                 </ul>
               </div>
               <div className="mt-6 pt-4 border-t border-[#f0f0f2] flex items-center justify-between gap-3">
-                <span className="text-[11px] font-mono text-[#86868b] truncate">{p.cred}</span>
+                <span className="text-[11px] text-[#86868b] truncate">{p.accessNote}</span>
                 <span className="text-xs font-semibold text-[#0064e0] flex items-center gap-1 shrink-0">
                   Open Portal <ArrowRight size={13} />
                 </span>

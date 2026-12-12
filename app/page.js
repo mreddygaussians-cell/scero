@@ -939,19 +939,18 @@ function DomainMock({ kind }) {
 function LoginGateway({ onClose, onAuth, api }) {
   const [mode, setMode] = useState('login')
   const [name, setName] = useState('')
-  const [email, setEmail] = useState('superadmin@gaussians.com')
-  const [password, setPassword] = useState('scero')
-  const [mfa, setMfa] = useState('123456')
-  const [tenant, setTenant] = useState('gaussians')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [mfa, setMfa] = useState('')
+  const [tenant, setTenant] = useState('')
   const [orgName, setOrgName] = useState('')
   const [role, setRole] = useState('org_superadmin')
   const [busy, setBusy] = useState(false)
-  const doLogin = async (roleEmail, roleTenant) => {
+  const doLogin = async () => {
+    if (!email.trim() || !password) { toast.error('Corporate email and password are required'); return }
     setBusy(true)
     try {
-      const targetEmail = roleEmail || email
-      const targetTenant = roleTenant !== undefined ? roleTenant : (targetEmail === 'owner@scero.com' ? '' : tenant)
-      const data = await api('/auth/login', { method: 'POST', body: JSON.stringify({ email: targetEmail, password, mfaToken: mfa, tenantSlug: targetTenant }) })
+      const data = await api('/auth/login', { method: 'POST', body: JSON.stringify({ email: email.trim(), password, mfaToken: mfa, tenantSlug: tenant.trim() }) })
       onAuth(data); toast.success(`Welcome, ${data.user.name}`, { description: `${data.org.name} · ${getRoleMeta(data.user.role).label}` })
     } catch (e) { toast.error('Authentication failed', { description: e.message }) } finally { setBusy(false) }
   }
@@ -963,66 +962,45 @@ function LoginGateway({ onClose, onAuth, api }) {
       onAuth(data); toast.success(`Account created`, { description: `Signed in as ${data.user.email} (${data.org.name})` })
     } catch (e) { toast.error('Could not create credentials', { description: e.message }) } finally { setBusy(false) }
   }
-  const quickPortals = [
-    { label: 'Scero HQ Admin (Product Side)', email: 'owner@scero.com', tenant: '', badge: 'HQ' },
-    { label: 'Client Super Admin (Gaussians)', email: 'superadmin@gaussians.com', tenant: 'gaussians', badge: 'L1' },
-    { label: 'Client Manager — HR Team (Gaussians)', email: 'hr.manager@gaussians.com', tenant: 'gaussians', badge: 'L2' },
-    { label: 'Client User — HR Specialist (Gaussians)', email: 'aria@gaussians.com', tenant: 'gaussians', badge: 'L3' },
-    { label: 'External Auditor (Acme · Read-Only)', email: 'auditor@scero.com', tenant: 'acme', badge: 'CPA' },
-  ]
   return (
     <div className="fixed inset-0 z-50 scero-root overflow-y-auto">
       <div className="hero-aura" />
       <button onClick={onClose} className="absolute top-5 left-5 z-30 text-[#6e6e73] hover:text-[#1d1d1f] flex items-center gap-1.5 text-sm"><ArrowLeft size={16} /> Back to site</button>
-      <a href="/admin/" className="absolute top-5 right-5 z-30 btn-outline !py-1.5 !px-3.5 !text-xs"><Layers size={14} className="text-[#0064e0]" /> All 4 Admin Portals</a>
+      <a href="/admin/" className="absolute top-5 right-5 z-30 btn-outline !py-1.5 !px-3.5 !text-xs"><Layers size={14} className="text-[#0064e0]" /> Admin Portals</a>
       <div className="relative z-10 min-h-screen flex flex-col items-center justify-center py-16 px-5">
         <Logo size={34} />
         <p className="text-[0.72rem] tracking-[0.14em] uppercase text-[#86868b] font-semibold mt-2 mb-7">Compliance & Operations OS</p>
         <div className="card-a p-8 w-full max-w-[440px]">
           <div className="flex items-center justify-between mb-1">
             <h1 className="text-xl font-semibold text-[#1d1d1f]">{mode === 'login' ? 'Sign in to Scero' : 'Create new credentials'}</h1>
-            <button type="button" onClick={() => { setMode(m => m === 'login' ? 'register' : 'login'); if (mode === 'login') { setEmail(''); setPassword('') } else { setEmail('superadmin@gaussians.com'); setTenant('gaussians'); setPassword('scero') } }} className="text-xs font-medium text-[#0064e0] hover:underline">
+            <button type="button" onClick={() => { setMode(m => m === 'login' ? 'register' : 'login'); setEmail(''); setPassword(''); setMfa('') }} className="text-xs font-medium text-[#0064e0] hover:underline">
               {mode === 'login' ? 'Create account' : 'Back to sign in'}
             </button>
           </div>
-          <p className="text-sm text-[#6e6e73] mb-5">{mode === 'login' ? 'Multi-tenant · 4-tier RBAC · MFA-protected' : 'Provision a workspace account in this browser'}</p>
+          <p className="text-sm text-[#6e6e73] mb-5">{mode === 'login' ? 'Multi-tenant · RBAC · MFA-protected' : 'Provision a new workspace account'}</p>
           <div className="space-y-3.5">
             {mode === 'register' && (
               <>
-                <div><label className="field-label">Full name</label><input className="field" placeholder="Priya Sharma" value={name} onChange={e => setName(e.target.value)} /></div>
-                <div><label className="field-label">Company / Tenant name (optional)</label><input className="field" placeholder="Gaussians Technologies" value={orgName} onChange={e => setOrgName(e.target.value)} /></div>
+                <div><label className="field-label">Full name</label><input className="field" placeholder="Your full name" value={name} onChange={e => setName(e.target.value)} /></div>
+                <div><label className="field-label">Company / Tenant name (optional)</label><input className="field" placeholder="Your organization name" value={orgName} onChange={e => setOrgName(e.target.value)} /></div>
               </>
             )}
-            <div><label className="field-label">Tenant Slug</label><input className="field" value={tenant} onChange={e => setTenant(e.target.value)} /></div>
-            <div><label className="field-label">Corporate email</label><input className="field" placeholder="you@company.com" value={email} onChange={e => setEmail(e.target.value)} /></div>
-            <div><label className="field-label">Password</label><input type="password" className="field" value={password} onChange={e => setPassword(e.target.value)} /></div>
+            <div><label className="field-label">Tenant Slug <span className="font-normal text-[#86868b]">(leave blank for HQ)</span></label><input className="field" placeholder="your-organization" value={tenant} onChange={e => setTenant(e.target.value)} /></div>
+            <div><label className="field-label">Corporate email</label><input className="field" type="email" placeholder="you@company.com" value={email} onChange={e => setEmail(e.target.value)} /></div>
+            <div><label className="field-label">Password</label><input type="password" className="field" placeholder="Enter your password" value={password} onChange={e => setPassword(e.target.value)} /></div>
             {mode === 'login' ? (
-              <div><label className="field-label flex items-center gap-1"><Fingerprint size={12} /> MFA token (6 digits)</label><input className="field tracking-[0.3em]" maxLength={6} value={mfa} onChange={e => setMfa(e.target.value)} /></div>
+              <div><label className="field-label flex items-center gap-1"><Fingerprint size={12} /> MFA token (6 digits)</label><input className="field tracking-[0.3em]" maxLength={6} placeholder="000000" value={mfa} onChange={e => setMfa(e.target.value)} /></div>
             ) : (
               <div><label className="field-label">Role</label><select className="field" value={role} onChange={e => setRole(e.target.value)}><option value="org_superadmin">Organization Super Admin</option><option value="auditor">External Auditor (read-only)</option></select></div>
             )}
           </div>
           {mode === 'login' ? (
             <>
-              <button disabled={busy} onClick={() => doLogin(null)} className="btn-blue w-full justify-center mt-5"><LogIn size={16} /> Sign in</button>
-              <div className="flex items-center gap-3 my-4"><div className="h-px bg-[#e5e5ea] flex-1" /><span className="text-[0.68rem] uppercase tracking-wider font-semibold text-[#86868b]">Quick Portal Demo Access</span><div className="h-px bg-[#e5e5ea] flex-1" /></div>
-              <div className="space-y-1.5">
-                {quickPortals.map(q => (
-                  <button
-                    key={q.email}
-                    disabled={busy}
-                    onClick={() => { setEmail(q.email); setTenant(q.tenant); doLogin(q.email, q.tenant) }}
-                    className="w-full text-left px-3 py-2 rounded-xl border border-[#e5e5ea] hover:border-[#0064e0] hover:bg-[#eef4ff]/60 transition flex items-center justify-between gap-2"
-                  >
-                    <div className="min-w-0">
-                      <div className="text-xs font-semibold text-[#1d1d1f] truncate">{q.label}</div>
-                      <div className="text-[11px] font-mono text-[#86868b] truncate">{q.email}</div>
-                    </div>
-                    <span className="chip shrink-0">{q.badge}</span>
-                  </button>
-                ))}
+              <button disabled={busy} onClick={doLogin} className="btn-blue w-full justify-center mt-5"><LogIn size={16} /> {busy ? 'Authenticating…' : 'Sign in'}</button>
+              <div className="flex items-center gap-3 my-4"><div className="h-px bg-[#e5e5ea] flex-1" /><span className="text-[0.7rem] text-[#86868b]">or continue with SSO</span><div className="h-px bg-[#e5e5ea] flex-1" /></div>
+              <div className="grid grid-cols-3 gap-2">
+                {['Okta', 'Entra', 'Google'].map(s => <button key={s} onClick={() => toast.info(`${s} SSO requires a live IdP backend`, { description: 'Sign in with your corporate credentials above.' })} className="text-[0.75rem] font-medium py-2 rounded-lg border border-[#e5e5ea] hover:bg-[#f5f5f7] transition text-[#1d1d1f]">{s}</button>)}
               </div>
-              <div className="mt-3 text-[11px] text-[#86868b] text-center">All demo passwords: <span className="font-mono">scero</span> · any 6-digit MFA</div>
             </>
           ) : (
             <button disabled={busy} onClick={doRegister} className="btn-blue w-full justify-center mt-5"><Plus size={16} /> Create Credentials & Sign In</button>
