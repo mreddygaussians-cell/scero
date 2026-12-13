@@ -248,17 +248,19 @@ export function OrgSuperAdminPortal({ auth, api, onLogout, onOpenOS }) {
                   {org.enabledModules.map(mid => {
                     const m = getModuleMeta(mid)
                     return (
-                      <button
+                      <a
                         key={mid}
-                        onClick={() => onOpenOS(mid)}
+                        href={`/modules/${encodeURIComponent(mid)}/`}
+                        target="_blank"
+                        rel="noopener noreferrer"
                         className="flex items-center gap-2.5 p-2.5 rounded-xl border border-[#ececed] hover:border-[#0064e0] hover:bg-[#eef4ff]/50 transition text-left"
                       >
                         <ModuleIconTile moduleId={mid} size="sm" />
                         <div className="min-w-0">
                           <div className="text-xs font-semibold text-[#1d1d1f] truncate">{m.label}</div>
-                          <div className="text-[10px] text-[#86868b] flex items-center gap-0.5">Launch <ExternalLink size={9} /></div>
+                          <div className="text-[10px] text-[#86868b] flex items-center gap-0.5">Open in new tab <ExternalLink size={9} /></div>
                         </div>
-                      </button>
+                      </a>
                     )
                   })}
                 </div>
@@ -342,42 +344,50 @@ export function OrgSuperAdminPortal({ auth, api, onLogout, onOpenOS }) {
               />
 
               <div className="space-y-4">
-                {data.groups.map(g => (
-                  <div key={g.id} className="card-plain bg-white rounded-2xl p-5">
+                {data.groups.map(g => {
+                  const disabled = g.status === 'disabled'
+                  return (
+                  <div key={g.id} className={`card-plain bg-white rounded-2xl p-5 ${disabled ? 'opacity-65 bg-[#fafafa]' : ''}`}>
                     <div className="flex items-start justify-between gap-4 flex-wrap pb-3.5 border-b border-[#f0f0f2]">
                       <div>
                         <div className="flex items-center gap-2 flex-wrap">
-                          <h3 className="font-bold text-base text-[#1d1d1f]">{g.name}</h3>
+                          <h3 className={`font-bold text-base ${disabled ? 'text-[#6e6e73] line-through' : 'text-[#1d1d1f]'}`}>{g.name}</h3>
                           <span className="chip">{g.department}</span>
-                          <span className="status-pill pill-blue">{g.allowedModules.length} modules</span>
+                          {disabled ? <span className="status-pill pill-amber">Disabled</span> : <span className="status-pill pill-blue">{g.allowedModules.length} modules</span>}
                         </div>
                         {g.description && <p className="text-xs text-[#6e6e73] mt-1">{g.description}</p>}
-                        <div className="text-xs text-[#515154] mt-2">
-                          Managers: <strong>{g.managers.length ? g.managers.map(m => m.name).join(', ') : 'Unassigned'}</strong> · Team Users: <strong>{g.memberCount}</strong>
+                        {!disabled && (
+                          <div className="text-xs text-[#515154] mt-2">
+                            Managers: <strong>{g.managers.length ? g.managers.map(m => m.name).join(', ') : 'Unassigned'}</strong> · Team Users: <strong>{g.memberCount}</strong>
+                          </div>
+                        )}
+                      </div>
+                      {!disabled && (
+                        <div className="flex gap-2">
+                          <button
+                            onClick={() => setGroupModal({ id: g.id, name: g.name, department: g.department, description: g.description, managerIds: g.managers.map(m => m.id), allowedModules: [...g.allowedModules] })}
+                            className="btn-outline !py-1.5 !px-3.5 !text-xs"
+                          >
+                            Edit Permissions
+                          </button>
+                          <button onClick={() => deleteGroup(g)} className="btn-outline !py-1.5 !px-2.5 !text-xs !text-[#c0392b]">
+                            <Trash2 size={13} />
+                          </button>
                         </div>
-                      </div>
-                      <div className="flex gap-2">
-                        <button
-                          onClick={() => setGroupModal({ id: g.id, name: g.name, department: g.department, description: g.description, managerIds: g.managers.map(m => m.id), allowedModules: [...g.allowedModules] })}
-                          className="btn-outline !py-1.5 !px-3.5 !text-xs"
-                        >
-                          Edit Permissions
-                        </button>
-                        <button onClick={() => deleteGroup(g)} className="btn-outline !py-1.5 !px-2.5 !text-xs !text-[#c0392b]">
-                          <Trash2 size={13} />
-                        </button>
-                      </div>
+                      )}
                     </div>
 
-                    <div className="mt-3.5 flex flex-wrap gap-2">
-                      {g.allowedModules.length ? g.allowedModules.map(mid => (
-                        <span key={mid} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#eef4ff] border border-[#c6dcf7] text-xs font-medium text-[#0064e0]">
-                          <ModuleIconTile moduleId={mid} size="sm" /> {getModuleMeta(mid).label}
-                        </span>
-                      )) : <span className="text-xs text-[#86868b]">No modules assigned to this group yet.</span>}
-                    </div>
+                    {!disabled && (
+                      <div className="mt-3.5 flex flex-wrap gap-2">
+                        {g.allowedModules.length ? g.allowedModules.map(mid => (
+                          <span key={mid} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#eef4ff] border border-[#c6dcf7] text-xs font-medium text-[#0064e0]">
+                            <ModuleIconTile moduleId={mid} size="sm" /> {getModuleMeta(mid).label}
+                          </span>
+                        )) : <span className="text-xs text-[#86868b]">No modules assigned to this group yet.</span>}
+                      </div>
+                    )}
                   </div>
-                ))}
+                )})}
                 {!data.groups.length && <Empty text="Create your first Manager Group (e.g., HR & People Ops, Cloud Engineering) to delegate module access." />}
               </div>
             </>
@@ -643,7 +653,7 @@ export function OrgSuperAdminPortal({ auth, api, onLogout, onOpenOS }) {
                           {enabled ? (
                             <>
                               <span className="status-pill pill-green">Enabled</span>
-                              <button onClick={() => onOpenOS(m.id)} className="text-xs font-medium text-[#0064e0] hover:underline flex items-center gap-1">Open OS <ExternalLink size={11} /></button>
+                              <a href={`/modules/${encodeURIComponent(m.id)}/`} target="_blank" rel="noopener noreferrer" className="text-xs font-medium text-[#0064e0] hover:underline flex items-center gap-1">Open Module <ExternalLink size={11} /></a>
                             </>
                           ) : (
                             <>

@@ -166,9 +166,9 @@ export function UserPortal({ auth, api, onLogout, onOpenOS }) {
             <Send size={13} /> {t.kind === 'data_request' ? 'Submit Required Data' : 'Submit Completion'}
           </button>
           {t.moduleId && (data?.effectiveApps || []).includes(t.moduleId) && (
-            <button onClick={() => onOpenOS(t.moduleId)} className="btn-outline !py-1.5 !px-3 !text-xs ml-auto">
+            <a href={`/modules/${encodeURIComponent(t.moduleId)}/`} target="_blank" rel="noopener noreferrer" className="btn-outline !py-1.5 !px-3 !text-xs ml-auto">
               Open {getModuleMeta(t.moduleId).label} <ExternalLink size={11} />
-            </button>
+            </a>
           )}
         </div>
       )}
@@ -231,17 +231,19 @@ export function UserPortal({ auth, api, onLogout, onOpenOS }) {
                     {data.effectiveApps.map(mid => {
                       const m = getModuleMeta(mid)
                       return (
-                        <button
+                        <a
                           key={mid}
-                          onClick={() => onOpenOS(mid)}
+                          href={`/modules/${encodeURIComponent(mid)}/`}
+                          target="_blank"
+                          rel="noopener noreferrer"
                           className="card-plain p-4 text-left hover:border-[#0064e0] hover:bg-[#eef4ff]/40 transition flex flex-col gap-2.5"
                         >
                           <ModuleIconTile moduleId={mid} size="md" />
                           <div>
                             <div className="font-semibold text-sm text-[#1d1d1f]">{m.label}</div>
-                            <div className="text-[11px] text-[#0064e0] mt-0.5 flex items-center gap-1">Launch app <ExternalLink size={10} /></div>
+                            <div className="text-[11px] text-[#0064e0] mt-0.5 flex items-center gap-1">Open in new tab <ExternalLink size={10} /></div>
                           </div>
-                        </button>
+                        </a>
                       )
                     })}
                   </div>
@@ -336,9 +338,9 @@ export function UserPortal({ auth, api, onLogout, onOpenOS }) {
                             <p className="text-xs text-[#6e6e73] mt-2 leading-relaxed">{m.tag}</p>
                           </div>
                         </div>
-                        <button onClick={() => onOpenOS(mid)} className="btn-blue w-full justify-center !py-2 !text-xs">
-                          Open in Scero OS <ExternalLink size={13} />
-                        </button>
+                        <a href={`/modules/${encodeURIComponent(mid)}/`} target="_blank" rel="noopener noreferrer" className="btn-blue w-full justify-center !py-2 !text-xs">
+                          Open in New Tab <ExternalLink size={13} />
+                        </a>
                       </div>
                     )
                   })}

@@ -56,6 +56,7 @@ export function ManagerPortal({ auth, api, onLogout, onOpenOS }) {
   const allowedSet = new Set(allowedMods)
   const orgEnabledSet = new Set(data?.org?.enabledModules || [])
   const primaryGroup = data?.groups?.[0] || null
+  const isGroupDisabled = primaryGroup?.status === 'disabled'
   const pendingUserReqs = (data?.incomingRequests || []).filter(r => r.status === 'Pending')
   const pendingReviews = (data?.tasks || []).filter(t => t.status === 'Submitted' && t.assigneeId !== auth.user.id)
 
@@ -211,6 +212,25 @@ export function ManagerPortal({ auth, api, onLogout, onOpenOS }) {
     >
       {loading || !data ? (
         <div className="card-plain p-10 text-center text-sm text-[#86868b]">Loading Manager Portal…</div>
+      ) : isGroupDisabled ? (
+        <div className="card-a p-8 max-w-xl mx-auto text-center my-8">
+          <div className="w-12 h-12 rounded-2xl bg-[#fef3e0] mx-auto flex items-center justify-center mb-4">
+            <Lock size={22} className="text-[#b76e00]" />
+          </div>
+          <span className="status-pill pill-amber mb-2">Disabled</span>
+          <h2 className="text-lg font-bold text-[#1d1d1f] mt-1">{primaryGroup.name} is Currently Disabled</h2>
+          <p className="text-sm text-[#6e6e73] mt-2 leading-relaxed">
+            {primaryGroup.disabledReason || 'This manager group workspace has been temporarily disabled. Please use the dedicated HR Management Suite directly.'}
+          </p>
+          <div className="mt-6 flex items-center justify-center gap-3 flex-wrap">
+            <a href="/modules/hr/" className="btn-blue !py-2.5 !px-5 !text-xs">
+              Open HR Management Suite <ExternalLink size={13} />
+            </a>
+            <a href="/?os=1" className="btn-outline !py-2.5 !px-4 !text-xs">
+              Scero OS Launchpad
+            </a>
+          </div>
+        </div>
       ) : (
         <>
           {/* ===================== 1. OVERVIEW ===================== */}
@@ -252,17 +272,19 @@ export function ManagerPortal({ auth, api, onLogout, onOpenOS }) {
                 {allowedMods.length ? (
                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
                     {allowedMods.map(mid => (
-                      <button
+                      <a
                         key={mid}
-                        onClick={() => onOpenOS(mid)}
+                        href={`/modules/${encodeURIComponent(mid)}/`}
+                        target="_blank"
+                        rel="noopener noreferrer"
                         className="flex items-center gap-2.5 p-3 rounded-xl border border-[#ececed] hover:border-[#0064e0] hover:bg-[#eef4ff]/50 transition text-left"
                       >
                         <ModuleIconTile moduleId={mid} size="sm" />
                         <div className="min-w-0">
                           <div className="text-xs font-semibold text-[#1d1d1f] truncate">{getModuleMeta(mid).label}</div>
-                          <div className="text-[10px] text-[#86868b] flex items-center gap-0.5">Open in OS <ExternalLink size={9} /></div>
+                          <div className="text-[10px] text-[#86868b] flex items-center gap-0.5">Open in new tab <ExternalLink size={9} /></div>
                         </div>
-                      </button>
+                      </a>
                     ))}
                   </div>
                 ) : (

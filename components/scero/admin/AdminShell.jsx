@@ -6,7 +6,7 @@ import {
   Users, GraduationCap, KeyRound, Building2, HardDrive, SlidersHorizontal, CalendarClock,
   Lock, Briefcase, GitMerge, Laptop, Smartphone, ShieldAlert, Activity, Workflow,
   BookMarked, ShieldCheck, LifeBuoy, BadgeCheck, Power, Menu, X, LogIn, Fingerprint,
-  ArrowLeft, ExternalLink, Layers, ArrowRight, Shield, LayoutGrid
+  ArrowLeft, ExternalLink, Layers, ArrowRight, Shield, LayoutGrid, Plug
 } from 'lucide-react'
 import { requestApi } from '@/lib/scero/staticApi'
 import { getRoleMeta, normalizeRole } from '@/lib/scero/modules'
@@ -29,6 +29,7 @@ export const MODULE_VISUALS = {
   vuln: { icon: ShieldAlert, grad: 'grad-crimson' },
   siem: { icon: Activity, grad: 'grad-sky' },
   snow: { icon: Workflow, grad: 'grad-blue' },
+  integrations: { icon: Plug, grad: 'grad-indigo' },
   pol: { icon: BookMarked, grad: 'grad-brand' },
   resilience: { icon: LifeBuoy, grad: 'grad-crimson' },
   trust: { icon: BadgeCheck, grad: 'grad-teal' },
@@ -103,14 +104,16 @@ export function AdminShell({
           <div className="ml-auto flex items-center gap-2.5">
             {headerRight}
             {onOpenOS && (
-              <button
-                onClick={() => onOpenOS()}
+              <a
+                href="/?os=1"
+                target="_blank"
+                rel="noopener noreferrer"
                 className="btn-outline !py-1.5 !px-3.5 !text-xs"
-                title="Open Scero OS Workspace"
+                title="Open Scero OS Workspace in new tab"
               >
                 <LayoutGrid size={14} className="text-[#0064e0]" />
                 <span className="hidden sm:inline">Scero OS</span>
-              </button>
+              </a>
             )}
             <div className="hidden md:flex items-center gap-2 bg-white border border-[#e5e5ea] rounded-full pl-1.5 pr-3 py-1">
               <div className="w-6 h-6 rounded-full grad-brand flex items-center justify-center text-[10px] font-bold text-white">
@@ -304,7 +307,11 @@ export function PortalRouteWrapper({ requiredRole, portalName, portalSubtitle, c
 
   const onOpenOS = (appId) => {
     if (typeof window !== 'undefined') {
-      window.location.href = appId ? `/?os=1&app=${encodeURIComponent(appId)}` : '/?os=1'
+      if (appId) {
+        window.open(`/modules/${encodeURIComponent(appId)}/`, '_blank', 'noopener,noreferrer')
+      } else {
+        window.open('/?os=1', '_blank', 'noopener,noreferrer')
+      }
     }
   }
 

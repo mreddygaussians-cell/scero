@@ -10,17 +10,13 @@ import {
   AlertTriangle, Eye, LogIn, Sparkles, Layers, GaugeCircle, Radar, Menu,
   UserCog, Ban, ScrollText, ListChecks, Boxes, RefreshCw, Power, ArrowRight, Star,
   Globe, Server, Play, Check, Search, SlidersHorizontal as FilterIcon, TrendingUp, ExternalLink,
-  Maximize2, Minimize2, GitBranch, LifeBuoy, BadgeCheck, Swords, Inbox, MessageSquare, Sparkles as AiIcon
+  Maximize2, Minimize2, GitBranch, LifeBuoy, BadgeCheck, Swords, Inbox, MessageSquare, Sparkles as AiIcon, Plug
 } from 'lucide-react'
 import { ResilienceOverview, BiaView, PlansView, TabletopView } from '@/components/scero/Resilience'
 import { TrustAdmin } from '@/components/scero/TrustAdmin'
 import { Copilot } from '@/components/scero/Copilot'
 import { requestApi } from '@/lib/scero/staticApi'
 import { getRoleMeta, normalizeRole } from '@/lib/scero/modules'
-import { ProductAdminPortal } from '@/components/scero/admin/ProductAdminPortal'
-import { OrgSuperAdminPortal } from '@/components/scero/admin/OrgSuperAdminPortal'
-import { ManagerPortal } from '@/components/scero/admin/ManagerPortal'
-import { UserPortal } from '@/components/scero/admin/UserPortal'
 
 const API = process.env.NEXT_PUBLIC_API_URL || '/api'
 const LOGO = '/scero-logo.png'
@@ -132,7 +128,7 @@ function useApi(token) {
 
 /* ------------------------------------------------------------------ APPS */
 const APPS = [
-  { id: 'hr', label: 'HR Suite', icon: Users, grad: 'grad-pink', badge: 'HR & ORG', kind: 'suite', module: 'HR', tag: 'Automated HR governance from screening to 24-hour offboarding.',
+  { id: 'hr', label: 'HR Suite', icon: Users, grad: 'grad-pink', badge: 'HR MANAGEMENT', kind: 'suite', module: 'HR', tag: 'End-to-end HR: Hiring ATS, 12-stop Onboarding Pipeline, People Directory, Org Chart, Absences, Payroll & Compliance.',
     subapps: [
       { id: 'registry', label: 'Employee Registry', icon: Users, type: 'employees' },
       { id: 'orgtree', label: 'Org Hierarchy Tree', icon: Network, type: 'orgtree' },
@@ -142,16 +138,20 @@ const APPS = [
       { id: 'offboarding', label: 'Offboarding Pipeline', icon: Power, type: 'offboarding' },
       { id: 'policy', label: 'HR Policies', icon: BookMarked, type: 'policy', pmod: 'HR' },
       { id: 'compliance', label: 'HR Compliance', icon: ShieldCheck, type: 'compliance', pmod: 'HR' },
-    ] },
-  { id: 'train', label: 'Employee Trainings', icon: GraduationCap, grad: 'grad-amber', badge: 'LMS & AUDIT', kind: 'suite', module: 'TRAIN', tag: 'Mandatory awareness, role-based modules & policy attestation.',
+    ]
+  },
+  {
+    id: 'train', label: 'Employee Trainings', icon: GraduationCap, grad: 'grad-amber', badge: 'LMS & AUDIT', kind: 'suite', module: 'TRAIN', tag: 'Mandatory awareness, role-based modules & policy attestation.',
     subapps: [
       { id: 'mandatory', label: 'Mandatory Awareness', icon: GraduationCap, type: 'trainingList', tk: 'mandatory' },
       { id: 'role', label: 'Role-Based Modules', icon: Layers, type: 'trainingList', tk: 'role' },
       { id: 'attest', label: 'Policy Attestation', icon: FileText, type: 'trainingList', tk: 'policy' },
       { id: 'policydoc', label: 'Policy Docs', icon: BookMarked, type: 'policy', pmod: 'TRAIN' },
       { id: 'matrix', label: 'Training Compliance Matrix', icon: ShieldCheck, type: 'trainingMatrix' },
-    ] },
-  { id: 'iam', label: 'Access Management', icon: KeyRound, grad: 'grad-purple', badge: 'IAM & PIM', kind: 'suite', module: 'IAM', tag: 'Ticket-backed provisioning, UAR & FIDO2 privileged access.',
+    ]
+  },
+  {
+    id: 'iam', label: 'Access Management', icon: KeyRound, grad: 'grad-purple', badge: 'IAM & PIM', kind: 'suite', module: 'IAM', tag: 'Ticket-backed provisioning, UAR & FIDO2 privileged access.',
     subapps: [
       { id: 'request', label: 'Provisioning Requests', icon: KeyRound, type: 'accessRequests' },
       { id: 'uar', label: 'User Access Reviews', icon: ListChecks, type: 'uar' },
@@ -160,8 +160,10 @@ const APPS = [
       { id: 'removal', label: 'Global Revocation Kill Switch', icon: Ban, type: 'killswitch' },
       { id: 'policy', label: 'Access Policy', icon: BookMarked, type: 'policy', pmod: 'IAM' },
       { id: 'compliance', label: 'Access Compliance', icon: ShieldCheck, type: 'compliance', pmod: 'IAM' },
-    ] },
-  { id: 'vrm', label: 'Vendor Management', icon: Building2, grad: 'grad-teal', badge: 'VRM / SEC', kind: 'suite', module: 'VRM', tag: '5-stage vendor intake, SOC 2 collection & destruction vault.',
+    ]
+  },
+  {
+    id: 'vrm', label: 'Vendor Management', icon: Building2, grad: 'grad-teal', badge: 'VRM / TPRM', kind: 'suite', module: 'VRM', tag: 'End-to-end TPRM: 6-stop VRM Intake Pipeline, Security Questionnaires, Evidence Vault, Risk Findings, Annual Reviews & CoD Vault.',
     subapps: [
       { id: 'library', label: 'Vendor Library', icon: Building2, type: 'vendors' },
       { id: 'pipeline', label: 'VRM Intake Pipeline', icon: ListChecks, type: 'vendorPipeline' },
@@ -169,82 +171,117 @@ const APPS = [
       { id: 'offboarding', label: 'Offboarding & Destruction Vault', icon: Power, type: 'vendorOffboarding' },
       { id: 'policy', label: 'Vendor Policies', icon: BookMarked, type: 'policy', pmod: 'VRM' },
       { id: 'compliance', label: 'VRM Compliance', icon: ShieldCheck, type: 'compliance', pmod: 'VRM' },
-    ] },
-  { id: 'bcp', label: 'Backups Engine', icon: HardDrive, grad: 'grad-cyan', badge: 'DR / BCP', kind: 'suite', module: 'BCP', tag: 'WORM-immutable snapshots with RTO/RPO restore drills.',
+    ]
+  },
+  {
+    id: 'bcp', label: 'Backups Engine', icon: HardDrive, grad: 'grad-cyan', badge: 'DR / BCP', kind: 'suite', module: 'BCP', tag: 'WORM-immutable snapshots with RTO/RPO restore drills.',
     subapps: [
       { id: 'schedules', label: 'Snapshot Schedules', icon: Database, type: 'backupSchedules' },
       { id: 'logs', label: 'Restore Logs & RTO/RPO', icon: RefreshCw, type: 'backupLogs' },
       { id: 'policy', label: 'Backup Policy', icon: BookMarked, type: 'policy', pmod: 'BCP' },
       { id: 'compliance', label: 'Backup Compliance', icon: ShieldCheck, type: 'compliance', pmod: 'BCP' },
-    ] },
-  { id: 'cfg', label: 'Baseline Configs', icon: SlidersHorizontal, grad: 'grad-blue', badge: 'CIS HARDENING', kind: 'suite', module: 'CFG', tag: 'CIS device profiles, golden images & IaC sentinel rules.',
+    ]
+  },
+  {
+    id: 'cfg', label: 'Baseline Configs', icon: SlidersHorizontal, grad: 'grad-blue', badge: 'CIS HARDENING', kind: 'suite', module: 'CFG', tag: 'CIS device profiles, golden images & IaC sentinel rules.',
     subapps: [
       { id: 'devices', label: 'CIS Device Profiles (MDM)', icon: Laptop, type: 'baselineDevices' },
       { id: 'software', label: 'Golden Container Images', icon: Boxes, type: 'baselineSoftware' },
       { id: 'cloud', label: 'Cloud IaC Sentinel', icon: Cloud, type: 'baselineCloud' },
       { id: 'policy', label: 'Baseline Policy', icon: BookMarked, type: 'policy', pmod: 'CFG' },
       { id: 'compliance', label: 'Baseline Compliance', icon: ShieldCheck, type: 'compliance', pmod: 'CFG' },
-    ] },
-  { id: 'cal', label: 'Compliance Calendar', icon: CalendarClock, grad: 'grad-purple', badge: 'SCHEDULE', kind: 'module', tag: 'Recurring control scheduler with evidence milestones.',
-    subapps: [{ id: 'calendar', label: 'Control Calendar', icon: CalendarClock, type: 'calendar' }] },
-  { id: 'prv', label: 'Privacy Requirements', icon: Lock, grad: 'grad-emerald', badge: 'GDPR / CCPA', kind: 'suite', module: 'PRV', tag: 'DSAR intake, erasure SLAs & DPIA risk registry.',
+    ]
+  },
+  {
+    id: 'cal', label: 'Compliance Calendar', icon: CalendarClock, grad: 'grad-purple', badge: 'SCHEDULE', kind: 'module', tag: 'Recurring control scheduler with evidence milestones.',
+    subapps: [{ id: 'calendar', label: 'Control Calendar', icon: CalendarClock, type: 'calendar' }]
+  },
+  {
+    id: 'prv', label: 'Privacy Requirements', icon: Lock, grad: 'grad-emerald', badge: 'GDPR / CCPA', kind: 'suite', module: 'PRV', tag: 'DSAR intake, erasure SLAs & DPIA risk registry.',
     subapps: [
       { id: 'dsar', label: 'DSAR Intake & Erasure SLA', icon: FileText, type: 'dsar' },
       { id: 'dpia', label: 'DPIA Risk Registry', icon: AlertTriangle, type: 'dpia' },
       { id: 'policy', label: 'Privacy Policy', icon: BookMarked, type: 'policy', pmod: 'PRV' },
       { id: 'compliance', label: 'Privacy Compliance', icon: ShieldCheck, type: 'compliance', pmod: 'PRV' },
-    ] },
-  { id: 'cust', label: 'Customer Management', icon: Briefcase, grad: 'grad-orange', badge: 'LIFECYCLE', kind: 'suite', module: 'CUST', tag: 'Tenant isolation, KMS verification & data-purge SLAs.',
+    ]
+  },
+  {
+    id: 'cust', label: 'Customer Management', icon: Briefcase, grad: 'grad-orange', badge: 'LIFECYCLE', kind: 'suite', module: 'CUST', tag: 'Tenant isolation, KMS verification & data-purge SLAs.',
     subapps: [
       { id: 'onboarding', label: 'Tenant Onboarding & KMS', icon: ListChecks, type: 'customerOnboarding' },
       { id: 'offboarding', label: 'Offboarding & Data Purge', icon: Power, type: 'customerOffboarding' },
       { id: 'policy', label: 'Customer Policy', icon: BookMarked, type: 'policy', pmod: 'CUST' },
       { id: 'compliance', label: 'Customer Compliance', icon: ShieldCheck, type: 'compliance', pmod: 'CUST' },
-    ] },
-  { id: 'grc', label: 'Risk & Controls', icon: GitMerge, grad: 'grad-indigo', badge: 'GRC MATRIX', kind: 'suite', tag: 'Risk register, master controls & framework cross-walk.',
+    ]
+  },
+  {
+    id: 'grc', label: 'Risk & Controls', icon: GitMerge, grad: 'grad-indigo', badge: 'GRC MATRIX', kind: 'suite', tag: 'Risk register, master controls & framework cross-walk.',
     subapps: [
       { id: 'register', label: 'Enterprise Risk Register', icon: Radar, type: 'riskMatrix' },
       { id: 'controls', label: 'Master Controls Catalog', icon: ListChecks, type: 'controls' },
       { id: 'crosswalk', label: 'Framework Cross-Walk Engine', icon: GitMerge, type: 'crosswalk' },
-    ] },
-  { id: 'asset', label: 'Asset Register', icon: Laptop, grad: 'grad-emerald', badge: 'HARDWARE', kind: 'module', tag: 'Fleet tracking, custodians & encryption state.',
-    subapps: [{ id: 'assets', label: 'Fleet Register', icon: Laptop, type: 'assets' }] },
-  { id: 'mdm', label: 'MDM Device Control', icon: Smartphone, grad: 'grad-amber', badge: 'JAMF / INTUNE', kind: 'module', tag: 'Jamf/Intune remote wipe & lock telemetry.',
-    subapps: [{ id: 'mdm', label: 'Device Telemetry', icon: Smartphone, type: 'mdm' }] },
-  { id: 'vuln', label: 'Vulnerability Mgmt', icon: ShieldAlert, grad: 'grad-crimson', badge: 'SECOPS', kind: 'module', tag: 'Weekly CVE scans with a 7-day remediation SLA.',
-    subapps: [{ id: 'vuln', label: 'CVE Scan & SLA', icon: ShieldAlert, type: 'vuln' }] },
-  { id: 'siem', label: 'SIEM & Audit Logging', icon: Activity, grad: 'grad-sky', badge: 'RETENTION', kind: 'module', tag: 'Immutable WORM event streams & retention.',
-    subapps: [{ id: 'siem', label: 'Event Stream (WORM)', icon: Activity, type: 'siem' }] },
-  { id: 'snow', label: 'ServiceNow ITSM', icon: Workflow, grad: 'grad-blue', badge: 'TICKETS', kind: 'module', tag: 'Bi-directional ticket integration.',
-    subapps: [{ id: 'snow', label: 'Ticket Bridge', icon: Workflow, type: 'servicenow' }] },
-  { id: 'pol', label: 'Policies Library', icon: BookMarked, grad: 'grad-brand', badge: 'GOVERNANCE', kind: 'module', tag: 'Master governance docs with live clause telemetry.',
+    ]
+  },
+  {
+    id: 'asset', label: 'Asset Register', icon: Laptop, grad: 'grad-emerald', badge: 'HARDWARE', kind: 'module', tag: 'Fleet tracking, custodians & encryption state.',
+    subapps: [{ id: 'assets', label: 'Fleet Register', icon: Laptop, type: 'assets' }]
+  },
+  {
+    id: 'mdm', label: 'MDM Device Control', icon: Smartphone, grad: 'grad-amber', badge: 'JAMF / INTUNE', kind: 'module', tag: 'Jamf/Intune remote wipe & lock telemetry.',
+    subapps: [{ id: 'mdm', label: 'Device Telemetry', icon: Smartphone, type: 'mdm' }]
+  },
+  {
+    id: 'vuln', label: 'Vulnerability Mgmt', icon: ShieldAlert, grad: 'grad-crimson', badge: 'SECOPS', kind: 'module', tag: 'Weekly CVE scans with a 7-day remediation SLA.',
+    subapps: [{ id: 'vuln', label: 'CVE Scan & SLA', icon: ShieldAlert, type: 'vuln' }]
+  },
+  {
+    id: 'siem', label: 'SIEM & Audit Logging', icon: Activity, grad: 'grad-sky', badge: 'RETENTION', kind: 'module', tag: 'Immutable WORM event streams & retention.',
+    subapps: [{ id: 'siem', label: 'Event Stream (WORM)', icon: Activity, type: 'siem' }]
+  },
+  {
+    id: 'snow', label: 'ServiceNow ITSM', icon: Workflow, grad: 'grad-blue', badge: 'TICKETS', kind: 'module', tag: 'Bi-directional ticket integration.',
+    subapps: [{ id: 'snow', label: 'Ticket Bridge', icon: Workflow, type: 'servicenow' }]
+  },
+  {
+    id: 'integrations', label: 'Integrations', icon: Plug, grad: 'grad-indigo', badge: 'CONNECTORS', kind: 'suite', tag: 'Connect AWS, Okta, GitHub, Jamf, CrowdStrike, Slack, Jira, Workday & webhooks with real-time evidence sync.',
+    subapps: [{ id: 'connectors', label: 'Connector Catalog', icon: Plug, type: 'integrations' }]
+  },
+  {
+    id: 'pol', label: 'Policies Library', icon: BookMarked, grad: 'grad-brand', badge: 'GOVERNANCE', kind: 'module', tag: 'Master governance docs with live clause telemetry.',
     subapps: [
       { id: 'all', label: 'All Enterprise Policies', icon: BookMarked, type: 'policyLibrary' },
       { id: 'crosswalk', label: 'Cross-Walk Mappings', icon: GitMerge, type: 'crosswalk' },
-    ] },
-  { id: 'resilience', label: 'Business Resilience', icon: LifeBuoy, grad: 'grad-crimson', badge: 'BCP / DR / BIA', kind: 'suite', tag: 'BCP & DR plans, business impact analysis and tabletop exercises.',
+    ]
+  },
+  {
+    id: 'resilience', label: 'Business Resilience', icon: LifeBuoy, grad: 'grad-crimson', badge: 'BCP / DR / BIA', kind: 'suite', tag: 'BCP & DR plans, business impact analysis and tabletop exercises.',
     subapps: [
       { id: 'overview', label: 'Resilience Overview', icon: GaugeCircle, type: 'resOverview' },
       { id: 'plans', label: 'BCP & DR Plans', icon: FileText, type: 'resPlans' },
       { id: 'bia', label: 'Business Impact Analysis', icon: Activity, type: 'resBia' },
       { id: 'tabletop', label: 'BCP & DR Tabletop Exercise', icon: Swords, type: 'resTabletop' },
-    ] },
-  { id: 'trust', label: 'Trust Center', icon: BadgeCheck, grad: 'grad-teal', badge: 'PUBLIC TRUST', kind: 'suite', tag: 'Public trust page, gated security reports and AI questionnaire answers.',
+    ]
+  },
+  {
+    id: 'trust', label: 'Trust Center', icon: BadgeCheck, grad: 'grad-teal', badge: 'PUBLIC TRUST', kind: 'suite', tag: 'Public trust page, gated security reports and AI questionnaire answers.',
     subapps: [
       { id: 'manage', label: 'Trust Center', icon: BadgeCheck, type: 'trustAdmin', tab: 'overview' },
       { id: 'requests', label: 'Access Requests', icon: Inbox, type: 'trustAdmin', tab: 'requests' },
       { id: 'questions', label: 'Visitor Questions', icon: MessageSquare, type: 'trustAdmin', tab: 'questions' },
       { id: 'content', label: 'Documents & Content', icon: FileText, type: 'trustAdmin', tab: 'docs' },
       { id: 'questionnaire', label: 'AI Questionnaire', icon: AiIcon, type: 'trustAdmin', tab: 'questionnaire' },
-    ] },
-  { id: 'hub', label: 'Compliance Hub', icon: ShieldCheck, grad: 'grad-brand', badge: 'SOC 2 / ISO', kind: 'module', tag: 'Continuous posture & CPA evidence export.',
+    ]
+  },
+  {
+    id: 'hub', label: 'Compliance Hub', icon: ShieldCheck, grad: 'grad-brand', badge: 'SOC 2 / ISO', kind: 'module', tag: 'Continuous posture & CPA evidence export.',
     subapps: [
       { id: 'hub', label: 'Continuous Compliance', icon: GaugeCircle, type: 'hub' },
       { id: 'evidence', label: 'Controls & Evidence', icon: ListChecks, type: 'controlsEvidence' },
       { id: 'library', label: 'Full Policy Library', icon: BookMarked, type: 'policyLibrary' },
       { id: 'integrations', label: 'Integration Fabric', icon: Network, type: 'integrations' },
       { id: 'audit', label: 'Auditor Attestation Log', icon: ScrollText, type: 'auditlog' },
-    ] },
+    ]
+  },
 ]
 const fwClass = (t) => t.startsWith('SOC') ? 'fw-soc' : t.startsWith('ISO') ? 'fw-iso' : 'fw-nist'
 
@@ -289,15 +326,15 @@ const MODULE_GROUPS = [
   { g: 'People & Access', ids: ['hr', 'train', 'iam'] },
   { g: 'Third-Party & Data', ids: ['vrm', 'prv', 'cust'] },
   { g: 'Infrastructure & Resilience', ids: ['bcp', 'cfg', 'asset', 'mdm'] },
-  { g: 'Detection & Operations', ids: ['vuln', 'siem', 'snow', 'cal'] },
+  { g: 'Detection & Operations', ids: ['vuln', 'siem', 'snow', 'integrations', 'cal'] },
   { g: 'Governance', ids: ['grc', 'pol', 'hub'] },
   { g: 'Resilience & Trust', ids: ['resilience', 'trust'] },
 ]
 const MODULE_DESC = {
-  hr: 'Employee registry, auto org-tree, 7-stage onboarding, RBAC recertification and offboarding ledgers.',
+  hr: 'End-to-end HR Management: Hiring ATS, 12-stop Metro Line Onboarding Pipeline, People Directory, Org Chart, Absences Calendar, Payroll & HR Governance.',
   train: 'Mandatory awareness, role-based modules, policy attestation and an annual re-invitation engine.',
   iam: 'Ticket-backed provisioning, quarterly access reviews, FIDO2 privileged accounts and a global kill switch.',
-  vrm: 'Five-stage vendor intake, SOC 2 collection, DPA execution and a certificate-of-destruction vault.',
+  vrm: 'End-to-end Vendor Management (TPRM): 6-stop Intake Metro Pipeline, automated Security Questionnaires, SOC 2/DPA Evidence Vault, Risk Findings, Annual Reviews & Certificate of Destruction Vault.',
   prv: 'DSAR intake with erasure SLAs and a DPIA risk registry for privacy-by-design.',
   cust: 'Tenant isolation, dedicated KMS verification and customer data-purge SLAs.',
   bcp: 'Automated snapshot schedules, WORM immutability and RTO/RPO restore drills.',
@@ -307,6 +344,7 @@ const MODULE_DESC = {
   vuln: 'Automated weekly CVE scans with a 7-day remediation SLA tracker.',
   siem: 'WORM log retention and immutable event streams for forensics.',
   snow: 'Bi-directional ServiceNow ticket integration for change and incidents.',
+  integrations: 'Pluggable connector hub for AWS, Okta, Entra ID, GitHub, Jamf, CrowdStrike, Slack, Jira, Workday & webhooks with live evidence sync.',
   cal: 'Recurring control scheduler with evidence-collection milestones.',
   grc: 'Enterprise risk register, master controls catalog and the framework cross-walk engine.',
   pol: 'Master governance documents with live clause toggles and audit carve-outs.',
@@ -328,7 +366,6 @@ function MarketingNav({ mp, setMp, onLaunch }) {
           ))}
         </nav>
         <div className="flex items-center gap-2.5">
-          <a href="/admin/" className="hidden lg:inline text-[0.85rem] font-medium text-[#515154] hover:text-[#0064e0] transition">Admin Portals</a>
           <button onClick={onLaunch} className="hidden sm:inline text-[0.85rem] font-medium text-[#0064e0] hover:underline">Log in</button>
           <button onClick={onLaunch} className="btn-blue !py-2 !px-4 !text-[0.85rem]">Launch App <ChevronRight size={15} /></button>
           <button onClick={() => setOpen(o => !o)} className="md:hidden win-btn"><Menu size={18} /></button>
@@ -437,8 +474,8 @@ function PlatformPage({ onLaunch, setMp }) {
         <div className="absolute inset-0"><img src={IMG.data} alt="Data center" className="w-full h-full object-cover" /><div className="absolute inset-0" style={{ background: 'linear-gradient(90deg, rgba(6,17,38,0.94), rgba(6,17,38,0.6))' }} /></div>
         <div className="relative max-w-7xl mx-auto px-5 md:px-8 py-24 text-white">
           <div className="max-w-2xl reveal"><p className="eyebrow" style={{ color: '#7db4ff' }}>Integration fabric</p><h2 className="mt-3 text-3xl md:text-5xl font-bold">Connectors for your whole stack.</h2><p className="mt-4 text-lg text-white/80">AWS CloudTrail & Config, Okta, Google Workspace, Microsoft Entra ID, GitHub, Jamf and CrowdStrike, or the native Scero EM endpoint agent. Rate-limited ingestion, normalized telemetry, health checks.</p>
-          <div className="mt-6 flex flex-wrap gap-2">{['AWS', 'Okta', 'Google', 'Entra ID', 'GitHub', 'Jamf', 'CrowdStrike', 'Scero EM'].map(t => <span key={t} className="px-3 py-1.5 rounded-full text-sm bg-white/10 border border-white/20">{t}</span>)}</div>
-          <button onClick={onLaunch} className="btn-blue mt-8">Launch the OS <ArrowRight size={16} /></button></div>
+            <div className="mt-6 flex flex-wrap gap-2">{['AWS', 'Okta', 'Google', 'Entra ID', 'GitHub', 'Jamf', 'CrowdStrike', 'Scero EM'].map(t => <span key={t} className="px-3 py-1.5 rounded-full text-sm bg-white/10 border border-white/20">{t}</span>)}</div>
+            <button onClick={onLaunch} className="btn-blue mt-8">Launch the OS <ArrowRight size={16} /></button></div>
         </div>
       </section>
     </>
@@ -452,12 +489,14 @@ function ModulesPage({ setMp, onLaunch }) {
         <div key={grp.g} className="mb-10 reveal">
           <div className="text-sm font-semibold text-[#86868b] uppercase tracking-wide mb-4">{grp.g}</div>
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {grp.ids.map(id => { const a = APPS.find(x => x.id === id); if (!a) return null; return (
-              <div key={id} className="card-plain bg-white p-5 flex items-start gap-4 hover:shadow-md transition-shadow">
-                <div className={`w-12 h-12 rounded-2xl ${a.grad} flex items-center justify-center shrink-0 shadow-sm`}><a.icon size={22} className="text-white" /></div>
-                <div><div className="font-semibold text-[#1d1d1f]">{a.label}</div><p className="text-[0.85rem] text-[#6e6e73] mt-1 leading-relaxed">{MODULE_DESC[id]}</p></div>
-              </div>
-            ) })}
+            {grp.ids.map(id => {
+              const a = APPS.find(x => x.id === id); if (!a) return null; return (
+                <div key={id} className="card-plain bg-white p-5 flex items-start gap-4 hover:shadow-md transition-shadow">
+                  <div className={`w-12 h-12 rounded-2xl ${a.grad} flex items-center justify-center shrink-0 shadow-sm`}><a.icon size={22} className="text-white" /></div>
+                  <div><div className="font-semibold text-[#1d1d1f]">{a.label}</div><p className="text-[0.85rem] text-[#6e6e73] mt-1 leading-relaxed">{MODULE_DESC[id]}</p></div>
+                </div>
+              )
+            })}
           </div>
         </div>
       ))}
@@ -966,7 +1005,6 @@ function LoginGateway({ onClose, onAuth, api }) {
     <div className="fixed inset-0 z-50 scero-root overflow-y-auto">
       <div className="hero-aura" />
       <button onClick={onClose} className="absolute top-5 left-5 z-30 text-[#6e6e73] hover:text-[#1d1d1f] flex items-center gap-1.5 text-sm"><ArrowLeft size={16} /> Back to site</button>
-      <a href="/admin/" className="absolute top-5 right-5 z-30 btn-outline !py-1.5 !px-3.5 !text-xs"><Layers size={14} className="text-[#0064e0]" /> Admin Portals</a>
       <div className="relative z-10 min-h-screen flex flex-col items-center justify-center py-16 px-5">
         <Logo size={34} />
         <p className="text-[0.72rem] tracking-[0.14em] uppercase text-[#86868b] font-semibold mt-2 mb-7">Compliance & Operations OS</p>
@@ -1080,8 +1118,8 @@ function DrillPanel({ row, onClose }) {
               <span className="text-sm text-[#1d1d1f] text-right max-w-[62%]">
                 {typeof v === 'boolean' ? (v ? <Pill status="Yes" /> : <Pill status="No" />)
                   : Array.isArray(v) ? <span className="flex gap-1 flex-wrap justify-end">{v.map((x, i) => <span key={i} className="fw-badge fw-soc">{String(x)}</span>)}</span>
-                  : /^(status|tier|posture|result|health|severity|risk|soc2|dpa|recert|verified|export|purge|cod|synced)$/i.test(k) ? <Pill status={String(v)} />
-                  : String(v)}
+                    : /^(status|tier|posture|result|health|severity|risk|soc2|dpa|recert|verified|export|purge|cod|synced)$/i.test(k) ? <Pill status={String(v)} />
+                      : String(v)}
               </span>
             </div>
           ))}
@@ -1110,7 +1148,7 @@ function Pill({ status }) {
   const s = (status || '').toLowerCase()
   const cls = ['compliant', 'active', 'healthy', 'passing', 'valid', 'executed', 'resolved', 'closed', 'approved', 'complete', 'received', 'verified', 'delivered', 'allow', 'yes'].some(x => s.includes(x)) ? 'pill-green'
     : ['overdue', 'critical', 'failed', 'disconnected', 'open', 'carved', 'deny', 'high'].some(x => s.includes(x)) ? 'pill-red'
-    : ['pending', 'onboarding', 'in review', 'scheduled', 'monitoring', 'degraded', 'upcoming', 'in progress', 'medium', 'fido2', 'mfa'].some(x => s.includes(x)) ? 'pill-amber' : 'pill-blue'
+      : ['pending', 'onboarding', 'in review', 'scheduled', 'monitoring', 'degraded', 'upcoming', 'in progress', 'medium', 'fido2', 'mfa'].some(x => s.includes(x)) ? 'pill-amber' : 'pill-blue'
   return <span className={`status-pill ${cls}`}>{status}</span>
 }
 const StageBar = ({ labels, current }) => (
@@ -1171,18 +1209,7 @@ function OS({ auth, api, onLogout, onRefreshAuth }) {
 
   const visibleApps = useMemo(() => APPS.filter(a => effectiveIds.includes(a.id)), [effectiveIds])
 
-  const initialMode = () => {
-    if (isPlatformAdmin) return 'portal'
-    if (isAuditor) return 'os'
-    if (typeof window !== 'undefined') {
-      const sp = new URLSearchParams(window.location.search)
-      if (sp.get('portal') === '1') return 'portal'
-    }
-    return 'os'
-  }
-
-  const [viewMode, setViewMode] = useState(initialMode)
-  const [screen, setScreen] = useState(isAuditor ? { type: 'window', appId: 'hub' } : { type: 'launchpad' })
+  const [screen, setScreen] = useState({ type: 'launchpad' })
   const [subId, setSubId] = useState(isAuditor ? 'hub' : null)
   const [store, setStore] = useState({})
   const [policyModal, setPolicyModal] = useState(null)
@@ -1204,43 +1231,20 @@ function OS({ auth, api, onLogout, onRefreshAuth }) {
   }, [api, isPlatformAdmin, onRefreshAuth])
   useEffect(() => { load() }, [load])
 
-  // Deep-link support from Admin Portals: /?os=1&app=<moduleId>
+  // Deep-link support: /?os=1&app=<moduleId> -> dedicated module page /modules/<moduleId>/
   useEffect(() => {
-    if (typeof window === 'undefined' || isPlatformAdmin) return
+    if (typeof window === 'undefined') return
     const sp = new URLSearchParams(window.location.search)
     const targetAppId = sp.get('app')
     if (targetAppId) {
       const target = APPS.find(a => a.id === targetAppId)
       if (target && effectiveIds.includes(target.id)) {
-        setViewMode('os')
-        if (target.kind === 'suite' && !isAuditor) {
-          setScreen({ type: 'sub', appId: target.id })
-        } else {
-          setScreen({ type: 'window', appId: target.id })
-          setSubId(target.subapps[0].id)
-        }
+        window.location.href = `/modules/${encodeURIComponent(target.id)}/`
+        return
       }
       window.history.replaceState({}, '', '/')
     }
-  }, [effectiveIds, isAuditor, isPlatformAdmin])
-
-  const openOSFromPortal = useCallback((targetAppId) => {
-    setViewMode('os')
-    load()
-    if (targetAppId) {
-      const target = APPS.find(a => a.id === targetAppId)
-      if (target) {
-        if (target.kind === 'suite' && !isAuditor) {
-          setScreen({ type: 'sub', appId: target.id })
-        } else {
-          setScreen({ type: 'window', appId: target.id })
-          setSubId(target.subapps[0].id)
-        }
-        return
-      }
-    }
-    setScreen({ type: 'launchpad' })
-  }, [isAuditor, load])
+  }, [effectiveIds])
 
   const refreshPolicies = async () => {
     const [policies, audit, summary, controls, crosswalk] = await Promise.all([api('/policies'), api('/audit-logs'), api('/compliance/summary'), api('/controls'), api('/crosswalk')])
@@ -1260,7 +1264,13 @@ function OS({ auth, api, onLogout, onRefreshAuth }) {
     setStore(s => ({ ...s, controls, audit }))
   }
   const app = useMemo(() => APPS.find(a => a.id === screen.appId), [screen])
-  const openApp = (a) => { if (a.kind === 'suite' && !isAuditor) { setScreen({ type: 'sub', appId: a.id }); return } setScreen({ type: 'window', appId: a.id }); setSubId(a.subapps[0].id) }
+  const openApp = (a) => {
+    if (typeof window !== 'undefined') {
+      window.open(`/modules/${encodeURIComponent(a.id)}/`, '_blank', 'noopener,noreferrer')
+      return
+    }
+    setScreen({ type: 'window', appId: a.id }); setSubId(a.subapps[0].id)
+  }
   const openWindow = (a, sid) => { setScreen({ type: 'window', appId: a.id }); setSubId(sid || a.subapps[0].id) }
 
   const renderView = (sub) => {
@@ -1319,21 +1329,13 @@ function OS({ auth, api, onLogout, onRefreshAuth }) {
     }
   }
 
-  /* Role-based Admin Portals */
-  if (isPlatformAdmin) return <ProductAdminPortal api={api} auth={auth} onLogout={onLogout} />
-  if (viewMode === 'portal' && !isAuditor) {
-    if (role === 'org_superadmin') return <OrgSuperAdminPortal api={api} auth={auth} onLogout={onLogout} onOpenOS={openOSFromPortal} />
-    if (role === 'manager') return <ManagerPortal api={api} auth={auth} onLogout={onLogout} onOpenOS={openOSFromPortal} />
-    if (role === 'user') return <UserPortal api={api} auth={auth} onLogout={onLogout} onOpenOS={openOSFromPortal} />
-  }
-
-  /* Launchpad */
+  /* Launchpad (Admin portals are accessed strictly via /admin/* URLs) */
   if (screen.type === 'launchpad') {
     return (<div className="scero-root relative overflow-hidden">
       <div className="absolute inset-0 bg-grid bg-grid-fade" />
       <div className="orb-soft orb-blue" style={{ width: 520, height: 520, top: -140, left: -140 }} />
       <div className="orb-soft orb-orange" style={{ width: 440, height: 440, bottom: -160, right: -120 }} />
-      <TopBar auth={auth} onLogout={onLogout} summary={store.summary} onOpenPortal={!isAuditor ? () => setViewMode('portal') : null} portalLabel={roleMeta.portalName} />
+      <TopBar auth={auth} onLogout={onLogout} summary={store.summary} />
       <div className="relative max-w-6xl mx-auto px-5 pt-24 pb-20">
         <div className="text-center mb-12">
           <div className="flex justify-center mb-3"><SceroMark size={46} /></div>
@@ -1343,18 +1345,23 @@ function OS({ auth, api, onLogout, onRefreshAuth }) {
         {visibleApps.length ? (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-x-6 gap-y-9 justify-items-center">
             {visibleApps.map(a => (
-              <button key={a.id} onClick={() => openApp(a)} className="app-item flex flex-col items-center gap-2.5 group">
+              <a
+                key={a.id}
+                href={`/modules/${encodeURIComponent(a.id)}/`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="app-item flex flex-col items-center gap-2.5 group"
+              >
                 <div className={`app-icon-tile ${a.grad}`}><a.icon size={34} className="text-white" strokeWidth={1.8} /></div>
                 <span className="text-[0.82rem] font-medium text-[#1d1d1f] text-center leading-tight">{a.label}</span>
                 <span className="chip">{a.badge}</span>
-              </button>
+              </a>
             ))}
           </div>
         ) : (
           <div className="card-plain max-w-md mx-auto p-8 text-center">
             <div className="font-semibold text-[#1d1d1f]">No modules granted yet</div>
-            <p className="text-xs text-[#6e6e73] mt-1.5">Visit your {roleMeta.portalName} to request module access.</p>
-            <button onClick={() => setViewMode('portal')} className="btn-blue mt-4 !py-2 !px-4 !text-xs">Open {roleMeta.portalName}</button>
+            <p className="text-xs text-[#6e6e73] mt-1.5">Contact your organization administrator to request module access.</p>
           </div>
         )}
       </div>
@@ -1366,7 +1373,7 @@ function OS({ auth, api, onLogout, onRefreshAuth }) {
   if (screen.type === 'sub') {
     return (<div className="scero-root">
       <button onClick={() => setScreen({ type: 'launchpad' })} className="fixed top-5 left-5 z-30 btn-outline !py-2 !px-4 !text-sm"><ArrowLeft size={16} /> Home</button>
-      <TopBar auth={auth} onLogout={onLogout} summary={store.summary} onOpenPortal={!isAuditor ? () => setViewMode('portal') : null} portalLabel={roleMeta.portalName} />
+      <TopBar auth={auth} onLogout={onLogout} summary={store.summary} />
       <div className="max-w-4xl mx-auto px-5 pt-24 pb-20">
         <div className="text-center mb-10">
           <div className={`w-16 h-16 rounded-2xl ${app.grad} mx-auto flex items-center justify-center mb-4 shadow-lg`}><app.icon size={30} className="text-white" /></div>
@@ -1581,7 +1588,7 @@ function ControlsEvidence({ controls, api, isAuditor, onFlagged }) {
                 <div className="text-xs text-[#86868b] mt-1 flex items-center gap-2 flex-wrap"><span className="font-mono">{ev.ref}</span> · {ev.type} · {ev.source} · {ev.collectedAt} {ev.automated && <span className="status-pill pill-blue">Automated</span>}</div>
               </div>
             ))}
-            {(!sel.evidence || !sel.evidence.length) && <div className="text-sm text-[#86868b]">No evidence collected, control carved out.</div>}
+              {(!sel.evidence || !sel.evidence.length) && <div className="text-sm text-[#86868b]">No evidence collected, control carved out.</div>}
             </div>
           </div>
           <div>
@@ -1592,7 +1599,7 @@ function ControlsEvidence({ controls, api, isAuditor, onFlagged }) {
                 <div className="text-[11px] text-[#86868b] mt-1 flex items-center gap-1.5">{f.requestedByName || f.requestedBy} · {(f.role || '').toUpperCase()} <Pill status={f.status} /></div>
               </div>
             ))}
-            {(!sel.flags || !sel.flags.length) && <div className="text-xs text-[#86868b]">No open requests.</div>}
+              {(!sel.flags || !sel.flags.length) && <div className="text-xs text-[#86868b]">No open requests.</div>}
             </div>
           </div>
           <div className="card-flat p-4">
