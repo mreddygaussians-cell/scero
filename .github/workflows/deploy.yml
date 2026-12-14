@@ -2,7 +2,7 @@ name: Deploy Scero to GitHub Pages
 
 on:
   push:
-    branches: [main]
+    branches: [main, admin]
   workflow_dispatch:
 
 permissions:
