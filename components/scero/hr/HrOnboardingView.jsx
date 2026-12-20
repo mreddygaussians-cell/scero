@@ -5,10 +5,11 @@ import { toast } from 'sonner'
 import {
   Check, ChevronLeft, ChevronRight, Plus, RotateCcw,
   ShieldCheck, SlidersHorizontal, XCircle, CheckCircle2, Mail, Pencil,
-  FileText, Upload, ExternalLink, Copy, Send, Eye, Download, Building2, X, FolderOpen,
+  FileText, Upload, ExternalLink, Copy, Send, Eye, Download, Building2, X, FolderOpen, Server, Wifi,
 } from 'lucide-react'
 import { Pill, Modal, Field, Empty } from '@/components/scero/ui'
 import { HR_DEPARTMENTS, ONBOARDING_LINES, REQUIRED_ONBOARDING_DOCS, DEFAULT_BGV_CONFIG } from '@/lib/scero/hrCatalog'
+import { deliverEmailViaSmtp, verifySmtpConnection } from '@/lib/scero/hrStaticApi'
 
 /* Exact SVG coordinates matching the attached PDF's 12-stop S-curve Metro Line Onboarding Pipeline */
 const NODE_POS = {
@@ -62,7 +63,79 @@ export function HrOnboardingView({ data, api, reload, isAuditor, openNewHireSign
     bgvSlaDays: hrCfg.bgvSlaDays || 5,
     autoEmailStop2: hrCfg.autoEmailStop2 !== false,
     autoEmailStop4: hrCfg.autoEmailStop4 !== false,
+    smtpEnabled: !!hrCfg.smtpEnabled,
+    smtpHost: hrCfg.smtpHost || '',
+    smtpPort: hrCfg.smtpPort || 587,
+    smtpSecure: !!hrCfg.smtpSecure,
+    smtpUser: hrCfg.smtpUser || '',
+    smtpPass: hrCfg.smtpPass || '',
+    smtpRelayUrl: hrCfg.smtpRelayUrl || 'http://localhost:3001',
   })
+  const [smtpTesting, setSmtpTesting] = useState(false)
+  const [smtpResult, setSmtpResult] = useState(null)
+  const [testEmailTo, setTestEmailTo] = useState('')
+
+  const dispatchLiveSmtp = async (emailObj) => {
+    if (!emailObj) return null
+    const cfg = { ...hrCfg, ...settingsForm }
+    if (!cfg.smtpEnabled || !cfg.smtpHost) return null
+    const res = await deliverEmailViaSmtp(cfg, emailObj)
+    try {
+      await api(`/hr/onboarding/emails/${emailObj.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          status: res.ok ? 'SMTP Delivered' : 'Outbox Fallback',
+          deliveryMode: res.deliveryMode,
+          smtpMessageId: res.messageId || null,
+          smtpError: res.error || '',
+        }),
+      })
+    } catch { }
+    return res
+  }
+
+  const testSmtp = async () => {
+    if (!settingsForm.smtpHost.trim()) {
+      toast.error('Enter an SMTP Host first (e.g. smtp.gmail.com or smtp.office365.com)')
+      return
+    }
+    setSmtpTesting(true)
+    setSmtpResult(null)
+    try {
+      const res = await verifySmtpConnection(settingsForm)
+      setSmtpResult(res)
+      if (res.ok) toast.success('SMTP connection verified', { description: res.message })
+      else toast.error('SMTP check failed', { description: res.error })
+    } finally {
+      setSmtpTesting(false)
+    }
+  }
+
+  const sendTestSmtpEmail = async () => {
+    if (!settingsForm.smtpHost.trim() || !testEmailTo.trim()) {
+      toast.error('Enter SMTP Host and a test recipient email address')
+      return
+    }
+    setSmtpTesting(true)
+    try {
+      const res = await deliverEmailViaSmtp(
+        { ...settingsForm, smtpEnabled: true },
+        {
+          to: testEmailTo.trim(),
+          cc: '',
+          subject: 'Scero HR SMTP Verification — Onboarding Mail Server Active',
+          body: `Hello,\n\nThis test confirms that your Scero HR Onboarding SMTP mail server (${settingsForm.smtpHost}:${settingsForm.smtpPort}) is connected and ready to deliver candidate document collection emails and third-party BGV packets from ${settingsForm.senderEmail}.\n\n— Scero HR Operations`,
+          actionUrl: '/modules/hr/',
+          actionLabel: 'Open Scero HR Suite',
+        }
+      )
+      setSmtpResult(res)
+      if (res.ok) toast.success(`Test email sent to ${testEmailTo}`, { description: `Message ID: ${res.messageId}` })
+      else toast.error('Test email failed', { description: res.error })
+    } finally {
+      setSmtpTesting(false)
+    }
+  }
 
   const [form, setForm] = useState({
     name: '', personalEmail: '', title: '', department: 'Engineering',
@@ -123,12 +196,18 @@ export function HrOnboardingView({ data, api, reload, isAuditor, openNewHireSign
       if (upd.status === 'Clean Hire') {
         toast.success(`Clean hire sealed for ${hire.name}!`, { description: 'Added to People Directory, Org Chart, Payroll & LMS automatically.' })
       } else if (upd.autoEmail?.kind === 'candidate_docs') {
-        toast.success(`${hire.name} reached Stop 2 · Email sent!`, {
-          description: `Automated email dispatched from ${upd.autoEmail.from} to ${upd.autoEmail.to} with Document Upload Portal link.`,
+        const smtpRes = await dispatchLiveSmtp(upd.autoEmail)
+        toast.success(`${hire.name} reached Stop 2 · Email ${smtpRes?.ok ? 'sent via SMTP' : 'logged'}!`, {
+          description: smtpRes?.ok
+            ? `Live SMTP email delivered from ${upd.autoEmail.from} to ${upd.autoEmail.to}`
+            : `Email logged from ${upd.autoEmail.from} to ${upd.autoEmail.to}${smtpRes?.error ? ` · SMTP: ${smtpRes.error}` : ''}`,
         })
       } else if (upd.autoEmail?.kind === 'bgv_partner') {
-        toast.success(`${hire.name} reached Stop 4 · BGV Team emailed!`, {
-          description: `Automated BGV packet sent from ${upd.autoEmail.from} to ${upd.autoEmail.to}.`,
+        const smtpRes = await dispatchLiveSmtp(upd.autoEmail)
+        toast.success(`${hire.name} reached Stop 4 · BGV Team ${smtpRes?.ok ? 'emailed via SMTP' : 'notified'}!`, {
+          description: smtpRes?.ok
+            ? `Live SMTP BGV packet delivered to ${upd.autoEmail.to}`
+            : `BGV packet queued from ${upd.autoEmail.from} to ${upd.autoEmail.to}${smtpRes?.error ? ` · SMTP: ${smtpRes.error}` : ''}`,
         })
       } else {
         toast.success(`${hire.name} advanced to Stop ${upd.currentStop}`, { description: stages.find(s => s.stop === upd.currentStop)?.title })
@@ -143,8 +222,11 @@ export function HrOnboardingView({ data, api, reload, isAuditor, openNewHireSign
     setBusy(true)
     try {
       const upd = await api(`/hr/onboarding/${hire.id}/loop-back`, { method: 'POST', body: JSON.stringify({ reason }) })
+      const smtpRes = await dispatchLiveSmtp(upd.autoEmail)
       toast.warning(`Returned ${hire.name} to Stop 2`, {
-        description: `Automated fix-and-resubmit email sent from ${upd.autoEmail?.from || 'support@scero.com'} to ${hire.personalEmail}.`,
+        description: smtpRes?.ok
+          ? `Live SMTP fix-and-resubmit email sent to ${hire.personalEmail}`
+          : `Fix-and-resubmit email logged from ${upd.autoEmail?.from || 'support@scero.com'} to ${hire.personalEmail}.`,
       })
       await reload()
     } catch (e) { toast.error(e.message) } finally { setBusy(false) }
@@ -165,7 +247,12 @@ export function HrOnboardingView({ data, api, reload, isAuditor, openNewHireSign
     setBusy(true)
     try {
       const res = await api(`/hr/onboarding/${hire.id}/send-doc-email`, { method: 'POST', body: JSON.stringify({}) })
-      toast.success('Document upload email sent', { description: `From ${res.autoEmail?.from || 'support@scero.com'} → ${hire.personalEmail}` })
+      const smtpRes = await dispatchLiveSmtp(res.autoEmail)
+      toast.success(smtpRes?.ok ? 'Document upload email sent via SMTP' : 'Document upload email logged', {
+        description: smtpRes?.ok
+          ? `Delivered via ${settingsForm.smtpHost} → ${hire.personalEmail}`
+          : `From ${res.autoEmail?.from || 'support@scero.com'} → ${hire.personalEmail}${smtpRes?.error ? ` (${smtpRes.error})` : ''}`,
+      })
       await reload()
     } catch (e) { toast.error(e.message) } finally { setBusy(false) }
   }
@@ -174,7 +261,12 @@ export function HrOnboardingView({ data, api, reload, isAuditor, openNewHireSign
     setBusy(true)
     try {
       const res = await api(`/hr/onboarding/${hire.id}/send-bgv-email`, { method: 'POST', body: JSON.stringify({}) })
-      toast.success('Third-Party BGV email dispatched', { description: `From ${res.autoEmail?.from || 'support@scero.com'} → ${res.autoEmail?.to}` })
+      const smtpRes = await dispatchLiveSmtp(res.autoEmail)
+      toast.success(smtpRes?.ok ? 'Third-Party BGV email sent via SMTP' : 'Third-Party BGV email logged', {
+        description: smtpRes?.ok
+          ? `Delivered via ${settingsForm.smtpHost} → ${res.autoEmail?.to}`
+          : `From ${res.autoEmail?.from || 'support@scero.com'} → ${res.autoEmail?.to}${smtpRes?.error ? ` (${smtpRes.error})` : ''}`,
+      })
       await reload()
     } catch (e) { toast.error(e.message) } finally { setBusy(false) }
   }
@@ -627,6 +719,81 @@ export function HrOnboardingView({ data, api, reload, isAuditor, openNewHireSign
             </div>
           </div>
 
+          {/* Live SMTP Mail Server Configuration Card */}
+          <div className="card-plain bg-white rounded-2xl p-6">
+            <div className="flex items-start justify-between gap-4 flex-wrap mb-4">
+              <div>
+                <h3 className="text-base font-bold text-[#1d1d1f] flex items-center gap-2">
+                  <Server size={16} className="text-[#0064e0]" /> Outbound SMTP Mail Server (Document Collection & BGV)
+                </h3>
+                <p className="text-xs text-[#6e6e73] mt-0.5">
+                  Attach your SMTP server (Google Workspace, Microsoft 365, AWS SES, Zoho, or SendGrid) via the Scero SMTP relay (<code className="font-mono text-[#0064e0]">npm run smtp-server</code>) to deliver real onboarding emails from <strong>{settingsForm.senderEmail}</strong>.
+                </p>
+              </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className={`status-pill ${settingsForm.smtpEnabled && settingsForm.smtpHost ? 'pill-green' : 'pill-amber'}`}>
+                  {settingsForm.smtpEnabled && settingsForm.smtpHost ? 'SMTP Active' : 'SMTP Standby'}
+                </span>
+                {!isAuditor && (
+                  <button disabled={smtpTesting} onClick={testSmtp} className="btn-outline !py-2 !px-3.5 !text-xs">
+                    <Wifi size={13} /> {smtpTesting ? 'Testing…' : 'Test SMTP Connection'}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="grid md:grid-cols-3 gap-3">
+              <Field label="SMTP Host">
+                <input className="field" placeholder="smtp.gmail.com / smtp.office365.com" value={settingsForm.smtpHost} onChange={e => setSettingsForm({ ...settingsForm, smtpHost: e.target.value })} disabled={isAuditor} />
+              </Field>
+              <Field label="SMTP Port">
+                <input type="number" className="field" placeholder="587 (STARTTLS) or 465 (SSL)" value={settingsForm.smtpPort} onChange={e => setSettingsForm({ ...settingsForm, smtpPort: Number(e.target.value) })} disabled={isAuditor} />
+              </Field>
+              <Field label="Encryption Mode">
+                <select className="field" value={settingsForm.smtpSecure ? 'ssl' : 'starttls'} onChange={e => setSettingsForm({ ...settingsForm, smtpSecure: e.target.value === 'ssl' })} disabled={isAuditor}>
+                  <option value="starttls">STARTTLS (Port 587 — Recommended)</option>
+                  <option value="ssl">SMTPS Implicit SSL/TLS (Port 465)</option>
+                </select>
+              </Field>
+              <Field label="SMTP Username / Mailbox">
+                <input className="field" placeholder="support@scero.com" value={settingsForm.smtpUser} onChange={e => setSettingsForm({ ...settingsForm, smtpUser: e.target.value })} disabled={isAuditor} />
+              </Field>
+              <Field label="SMTP Password / App Password">
+                <input type="password" className="field" placeholder="••••••••••••" value={settingsForm.smtpPass} onChange={e => setSettingsForm({ ...settingsForm, smtpPass: e.target.value })} disabled={isAuditor} />
+              </Field>
+              <Field label="SMTP Relay URL">
+                <input className="field font-mono text-xs" placeholder="http://localhost:3001" value={settingsForm.smtpRelayUrl} onChange={e => setSettingsForm({ ...settingsForm, smtpRelayUrl: e.target.value })} disabled={isAuditor} />
+              </Field>
+            </div>
+
+            <div className="mt-4 pt-4 border-t border-[#f0f0f2] flex items-center justify-between gap-3 flex-wrap">
+              <label className="flex items-center gap-2 text-xs font-semibold text-[#1d1d1f] cursor-pointer">
+                <input type="checkbox" checked={settingsForm.smtpEnabled} onChange={e => setSettingsForm({ ...settingsForm, smtpEnabled: e.target.checked })} disabled={isAuditor} className="accent-[#0064e0]" />
+                Enable live SMTP dispatch on Stop 2 (Candidate Docs), Stop 3→2 (Fix Loop), and Stop 4 (BGV Partner)
+              </label>
+              {!isAuditor && (
+                <div className="flex items-center gap-2">
+                  <input
+                    className="field !w-56 !py-1.5 text-xs"
+                    type="email"
+                    placeholder="Send test email to…"
+                    value={testEmailTo}
+                    onChange={e => setTestEmailTo(e.target.value)}
+                  />
+                  <button disabled={smtpTesting} onClick={sendTestSmtpEmail} className="btn-blue !py-1.5 !px-3.5 !text-xs shrink-0">
+                    <Send size={12} /> Send Test Email
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {smtpResult && (
+              <div className={`mt-3 p-3 rounded-xl text-xs border ${smtpResult.ok ? 'bg-[#e3f6ec] border-[#b7e4c7] text-[#1a7f4b]' : 'bg-[#fdeceb] border-[#f5c2c0] text-[#c0392b]'}`}>
+                <strong>{smtpResult.ok ? 'SMTP Verified:' : 'SMTP Notice:'}</strong> {smtpResult.message || smtpResult.error || smtpResult.deliveryMode}
+              </div>
+            )}
+          </div>
+
           {/* 12 Stage Templates */}
           <div className="space-y-3">
             {stages.map(st => {
@@ -823,10 +990,13 @@ export function HrOnboardingView({ data, api, reload, isAuditor, openNewHireSign
         <div className="space-y-3">
           <div className="card-plain bg-white rounded-2xl p-4 flex items-center justify-between gap-3 flex-wrap">
             <div className="text-xs text-[#515154]">
-              Automated onboarding emails sent from <strong className="text-[#0064e0]">{hrCfg.senderEmail || 'support@scero.com'}</strong> — includes Stop 2 candidate document requests, Stop 3 fix-and-resubmit alerts, and Stop 4 third-party BGV dispatches to <strong>{hrCfg.bgvPartnerEmail}</strong>.
+              Automated onboarding emails sent from <strong className="text-[#0064e0]">{hrCfg.senderEmail || 'support@scero.com'}</strong> · SMTP Server:{' '}
+              <strong className={hrCfg.smtpEnabled && hrCfg.smtpHost ? 'text-[#1a7f4b]' : 'text-[#b76e00]'}>
+                {hrCfg.smtpEnabled && hrCfg.smtpHost ? `${hrCfg.smtpHost}:${hrCfg.smtpPort} (Active)` : 'Standby (configure in Workflow design)'}
+              </strong>
             </div>
             <button onClick={() => setSubTab('design')} className="btn-outline !py-1.5 !px-3 !text-xs">
-              <SlidersHorizontal size={12} /> Configure Sender & BGV Email
+              <Server size={12} /> Configure SMTP & BGV Server
             </button>
           </div>
 
@@ -841,7 +1011,8 @@ export function HrOnboardingView({ data, api, reload, isAuditor, openNewHireSign
                       {em.kind === 'bgv_partner' ? 'Stop 4 · Third-Party BGV' : em.kind === 'candidate_fix' ? 'Stop 3→2 · Fix & Resubmit' : em.kind === 'bgv_result' ? 'Stop 5 · BGV Report' : 'Stop 2 · Candidate Docs'}
                     </span>
                     <span className="font-mono text-[11px] text-[#0064e0] font-semibold">{em.hireId}</span>
-                    <span className="status-pill pill-green">{em.status}</span>
+                    <span className={`status-pill ${em.status === 'SMTP Delivered' || em.status === 'Delivered' ? 'pill-green' : 'pill-amber'}`}>{em.status}</span>
+                    {em.deliveryMode && <span className="chip">{em.deliveryMode}</span>}
                     <span className="text-[11px] text-[#86868b]">{new Date(em.sentAt).toLocaleString()}</span>
                   </div>
                   <div className="text-sm font-bold text-[#1d1d1f] mt-1.5">{em.subject}</div>

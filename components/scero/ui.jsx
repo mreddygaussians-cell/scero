@@ -42,9 +42,9 @@ export const Metrics = ({ items }) => (
 
 export function Pill({ status }) {
   const s = String(status || '').toLowerCase()
-  const cls = ['approved', 'completed', 'certified', 'closed', 'live', 'public', 'answered', 'tier 4', 'low', 'active', 'paid', 'compliant', 'passing', 'qualified', 'healthy'].some(x => s.includes(x)) ? 'pill-green'
-    : ['tier 1', 'critical', 'denied', 'revoked', 'overdue', 'suspended', 'rejected', 'past_due', 'past due', 'urgent', 'void'].some(x => s.includes(x)) ? 'pill-red'
-    : ['in review', 'in progress', 'pending', 'planned', 'draft', 'tier 2', 'high', 'restricted', 'trial', 'open', 'revision', 'escalated', 'submitted', 'medium'].some(x => s.includes(x)) ? 'pill-amber' : 'pill-blue'
+  const cls = ['approved', 'completed', 'certified', 'closed', 'live', 'public', 'answered', 'tier 4', 'low', 'active', 'paid', 'compliant', 'passing', 'passed', 'qualified', 'healthy', 'in scope', 'clean hire', 'smtp delivered', 'verified'].some(x => s.includes(x)) ? 'pill-green'
+    : ['tier 1', 'critical', 'denied', 'revoked', 'overdue', 'suspended', 'rejected', 'past_due', 'past due', 'urgent', 'void', 'carved', 'needs evidence', 'adverse'].some(x => s.includes(x)) ? 'pill-red'
+    : ['in review', 'in progress', 'pending', 'planned', 'draft', 'tier 2', 'high', 'restricted', 'trial', 'open', 'revision', 'escalated', 'submitted', 'medium', 'standby'].some(x => s.includes(x)) ? 'pill-amber' : 'pill-blue'
   return <span className={`status-pill ${cls}`}>{status}</span>
 }
 

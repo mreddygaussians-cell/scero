@@ -172,9 +172,9 @@ const Metrics = ({ items }) => (
 
 function Pill({ status }) {
   const s = (status || '').toLowerCase()
-  const cls = ['compliant', 'active', 'healthy', 'passing', 'valid', 'executed', 'resolved', 'closed', 'approved', 'complete', 'received', 'verified', 'delivered', 'allow', 'yes'].some(x => s.includes(x)) ? 'pill-green'
-    : ['overdue', 'critical', 'failed', 'disconnected', 'open', 'carved', 'deny', 'high'].some(x => s.includes(x)) ? 'pill-red'
-    : ['pending', 'onboarding', 'in review', 'scheduled', 'monitoring', 'degraded', 'upcoming', 'in progress', 'medium', 'fido2', 'mfa'].some(x => s.includes(x)) ? 'pill-amber' : 'pill-blue'
+  const cls = ['compliant', 'active', 'healthy', 'passing', 'passed', 'signed', 'valid', 'executed', 'resolved', 'closed', 'approved', 'complete', 'received', 'verified', 'delivered', 'allow', 'yes'].some(x => s.includes(x)) ? 'pill-green'
+    : ['overdue', 'critical', 'failed', 'disconnected', 'open', 'carved', 'deny', 'high', 'needs evidence', 'action required'].some(x => s.includes(x)) ? 'pill-red'
+    : ['pending', 'onboarding', 'in review', 'under review', 'scheduled', 'monitoring', 'degraded', 'upcoming', 'in progress', 'medium', 'fido2', 'mfa'].some(x => s.includes(x)) ? 'pill-amber' : 'pill-blue'
   return <span className={`status-pill ${cls}`}>{status}</span>
 }
 
@@ -325,10 +325,33 @@ function RiskMatrix({ risks }) {
 function ControlsEvidence({ controls, api, isAuditor, onFlagged }) {
   const [sel, setSel] = useState(null)
   const [comment, setComment] = useState('')
+  const [reviewNotes, setReviewNotes] = useState('')
   const [busy, setBusy] = useState(false)
   const totalFlags = controls.reduce((n, c) => n + (c.flags?.length || 0), 0)
-  const withEv = controls.filter(c => (c.evidence?.length || 0) > 0).length
-  const passing = controls.filter(c => c.enabled).length
+  const passing = controls.filter(c => c.enabled && c.reviewStatus === 'Passed').length
+  const pendingReview = controls.filter(c => c.enabled && (!c.reviewStatus || c.reviewStatus === 'Pending Review' || c.reviewStatus === 'In Review')).length
+  const needsEv = controls.filter(c => c.enabled && c.reviewStatus === 'Needs Evidence').length
+
+  const openControl = (c) => {
+    setSel(c)
+    setReviewNotes(c.reviewNotes || '')
+    setComment('')
+  }
+
+  const certify = async (nextStatus) => {
+    if (!sel) return
+    setBusy(true)
+    try {
+      const r = await api(`/controls/${sel.id}/review`, {
+        method: 'POST',
+        body: JSON.stringify({ reviewStatus: nextStatus, reviewNotes }),
+      })
+      toast.success(`Control ${sel.id} marked ${nextStatus}`, { description: `Next 6-month review due ${r.control.nextReviewDue}` })
+      setSel(s => ({ ...s, ...r.control }))
+      onFlagged && onFlagged()
+    } catch (e) { toast.error('Review update failed', { description: e.message }) } finally { setBusy(false) }
+  }
+
   const submit = async () => {
     if (!comment.trim()) { toast.error('Add a comment describing the evidence you need'); return }
     setBusy(true)
@@ -341,23 +364,24 @@ function ControlsEvidence({ controls, api, isAuditor, onFlagged }) {
     } catch (e) { toast.error('Failed', { description: e.message }) } finally { setBusy(false) }
   }
   return (<>
-    <Header icon={ListChecks} title="Controls & Evidence" sub={isAuditor ? 'Examine each control, review its linked evidence, and flag any control to request additional evidence.' : 'Master internal controls with linked evidence artifacts and auditor evidence requests.'} />
+    <Header icon={ListChecks} title="Controls & Evidence (Semi-Annual Review)" sub={isAuditor ? 'Examine each control, semi-annual review certification status, and linked evidence artifacts.' : 'Master internal controls across all Scero modules. Controls start as Pending Review and are certified on a 6-month review cadence.'} />
     <Metrics items={[
       { label: 'Total Controls', value: controls.length, icon: ListChecks },
-      { label: 'Passing', value: passing, color: 'text-[#1a7f4b]', icon: CheckCircle2 },
-      { label: 'With Evidence', value: withEv, color: 'text-[#0b6fd1]', icon: FileText },
-      { label: 'Open Evidence Requests', value: totalFlags, color: totalFlags ? 'text-[#b76e00]' : 'text-[#1d1d1f]', icon: AlertTriangle },
+      { label: 'Certified Passed', value: passing, color: 'text-[#1a7f4b]', icon: CheckCircle2 },
+      { label: 'Pending 6-Mo Review', value: pendingReview, color: pendingReview ? 'text-[#b76e00]' : 'text-[#1d1d1f]', icon: Clock },
+      { label: 'Needs Evidence / Flags', value: needsEv + totalFlags, color: (needsEv + totalFlags) ? 'text-[#c0392b]' : 'text-[#1d1d1f]', icon: AlertTriangle },
     ]} />
     <div className="card-plain bg-white overflow-hidden">
       <div className="overflow-x-auto scero-scroll">
-        <table className="tbl"><thead><tr><th>Control</th><th>Module</th><th>Requirement</th><th>Frameworks</th><th>Evidence</th><th>Status</th><th></th></tr></thead>
+        <table className="tbl"><thead><tr><th>Control</th><th>Module</th><th>Requirement</th><th>Frameworks</th><th>Review Cycle</th><th>Next Due</th><th>Status</th><th></th></tr></thead>
           <tbody>{controls.map(c => (
-            <tr key={c.id} className="clickable" onClick={() => setSel(c)}>
+            <tr key={c.id} className="clickable" onClick={() => openControl(c)}>
               <td className={mono}>{c.id}</td>
               <td>{c.module}</td>
               <td className="max-w-md text-[#515154]">{c.title}</td>
-              <td><span className="flex gap-1 flex-wrap max-w-[220px]">{c.frameworks.map(f => <span key={f} className={`fw-badge ${fwClass(f)}`}>{f}</span>)}</span></td>
-              <td><span className="inline-flex items-center gap-1.5 text-xs"><FileText size={13} className="text-[#0b6fd1]" />{c.evidence?.length || 0}{c.flags?.length ? <span className="status-pill pill-amber ml-1">{c.flags.length} flag{c.flags.length > 1 ? 's' : ''}</span> : null}</span></td>
+              <td><span className="flex gap-1 flex-wrap max-w-[200px]">{c.frameworks.map(f => <span key={f} className={`fw-badge ${fwClass(f)}`}>{f}</span>)}</span></td>
+              <td className="text-xs text-[#6e6e73]">{c.reviewCadence || 'Semi-Annual (6 mo)'}</td>
+              <td className="text-xs font-mono text-[#6e6e73]">{c.nextReviewDue || '—'}</td>
               <td><Pill status={c.status} /></td>
               <td className="text-right text-[#c7c7cc]"><ChevronRight size={15} /></td>
             </tr>
@@ -369,13 +393,32 @@ function ControlsEvidence({ controls, api, isAuditor, onFlagged }) {
       <div className="drill-overlay" onClick={() => { setSel(null); setComment('') }} />
       <aside className="drill-panel scero-scroll">
         <div className="flex items-center gap-3 px-5 py-4 border-b border-[#e5e5ea] sticky top-0 bg-white/90 backdrop-blur z-10">
-          <div className={`w-9 h-9 rounded-xl ${sel.enabled ? 'grad-emerald' : 'grad-crimson'} flex items-center justify-center shrink-0`}><ListChecks size={16} className="text-white" /></div>
-          <div className="min-w-0"><div className="text-[10px] uppercase tracking-wide text-[#86868b] font-semibold">Control {sel.id}</div><div className="font-semibold text-[#1d1d1f] truncate">{sel.title}</div></div>
+          <div className={`w-9 h-9 rounded-xl ${sel.status === 'Passed' ? 'grad-emerald' : sel.enabled ? 'grad-brand' : 'grad-crimson'} flex items-center justify-center shrink-0`}><ListChecks size={16} className="text-white" /></div>
+          <div className="min-w-0"><div className="text-[10px] uppercase tracking-wide text-[#86868b] font-semibold">Control {sel.id} · {sel.module}</div><div className="font-semibold text-[#1d1d1f] truncate">{sel.title}</div></div>
           <button onClick={() => { setSel(null); setComment('') }} className="ml-auto text-[#86868b] hover:text-[#1d1d1f]"><X size={18} /></button>
         </div>
         <div className="p-5 space-y-5">
           <div><div className="text-[10px] uppercase tracking-wide text-[#86868b] font-semibold mb-1">Requirement</div><p className="text-sm text-[#515154] leading-relaxed">{sel.reqText}</p></div>
           <div className="flex items-center gap-2 flex-wrap">{sel.frameworks.map(f => <span key={f} className={`fw-badge ${fwClass(f)}`}>{f}</span>)}<Pill status={sel.status} /></div>
+          <div className="grid grid-cols-2 gap-2.5 text-xs">
+            <div className="card-flat p-3"><div className="text-[10px] uppercase text-[#86868b] font-semibold">Review Cadence</div><div className="text-[#1d1d1f] font-medium mt-0.5">{sel.reviewCadence || 'Semi-Annual (6 months)'}</div></div>
+            <div className="card-flat p-3"><div className="text-[10px] uppercase text-[#86868b] font-semibold">Next Review Due</div><div className="text-[#1d1d1f] font-mono mt-0.5">{sel.nextReviewDue || '—'}</div></div>
+            <div className="card-flat p-3"><div className="text-[10px] uppercase text-[#86868b] font-semibold">Last Reviewed</div><div className="text-[#1d1d1f] font-mono mt-0.5">{sel.lastReviewedAt || 'Not reviewed yet'}</div></div>
+            <div className="card-flat p-3"><div className="text-[10px] uppercase text-[#86868b] font-semibold">Reviewed By</div><div className="text-[#1d1d1f] mt-0.5">{sel.reviewedBy || 'Awaiting reviewer'}</div></div>
+          </div>
+          {!isAuditor && sel.enabled && (
+            <div className="card-flat p-4">
+              <div className="text-sm font-semibold text-[#1d1d1f] mb-1.5 flex items-center gap-2"><ShieldCheck size={15} className="text-[#0064e0]" /> Semi-Annual Compliance Review</div>
+              <p className="text-xs text-[#6e6e73] mb-3">Controls remain Pending Review until evidence is verified for the current 6-month cycle.</p>
+              <textarea className="field !h-20 resize-none mb-3" placeholder="Add compliance review notes or evidence verification summary…" value={reviewNotes} onChange={e => setReviewNotes(e.target.value)} />
+              <div className="flex flex-wrap gap-2">
+                <button disabled={busy} onClick={() => certify('Passed')} className="btn-blue !py-2 !px-3.5 text-xs"><CheckCircle2 size={13} /> Certify Passed</button>
+                <button disabled={busy} onClick={() => certify('In Review')} className="btn-ghost !py-2 !px-3 text-xs">Mark In Review</button>
+                <button disabled={busy} onClick={() => certify('Needs Evidence')} className="px-3 py-2 rounded-full text-xs font-semibold bg-[#fdeceb] text-[#c0392b] hover:opacity-90">Needs Evidence</button>
+                {sel.reviewStatus !== 'Pending Review' && <button disabled={busy} onClick={() => certify('Pending Review')} className="btn-ghost !py-2 !px-3 text-xs">Reset Pending</button>}
+              </div>
+            </div>
+          )}
           <div className="text-xs text-[#86868b]">Source policy: <span className="text-[#1d1d1f]">{sel.policyTitle}</span></div>
           <div>
             <div className="text-[10px] uppercase tracking-wide text-[#86868b] font-semibold mb-2">Evidence Artifacts ({sel.evidence?.length || 0})</div>
@@ -428,32 +471,62 @@ function AuditLog({ logs }) {
 
 function Hub({ summary, onExport, isAuditor }) {
   if (!summary) return <div className={muted}>Loading…</div>
-  const totalCtl = Math.max(1, summary.passingControls + summary.carvedOut)
-  return (<><Header icon={GaugeCircle} title="Unified Compliance Hub" sub="Continuous compliance posture across all frameworks and modules." right={<button onClick={onExport} className="btn-blue !py-2.5 !px-4 text-sm"><FileText size={15} /> Export CPA Evidence</button>} />
+  const totalCtl = Math.max(1, summary.totalControls || (summary.passingControls + summary.carvedOut))
+  const pendingCount = summary.pendingReview ?? Math.max(0, totalCtl - summary.passingControls - summary.carvedOut)
+  const scopePct = Math.round(((summary.activeScope ?? (totalCtl - summary.carvedOut)) / totalCtl) * 100)
+  return (<><Header icon={GaugeCircle} title="Unified Compliance Hub" sub="Platform-wide compliance posture across all Scero modules on a semi-annual (6-month) review cycle." right={<button onClick={onExport} className="btn-blue !py-2.5 !px-4 text-sm"><FileText size={15} /> Export CPA Evidence</button>} />
     <div className="card-plain bg-white p-6 mb-6">
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 place-items-center">
-        <Gauge value={summary.overall} label="Overall posture" color="#1a7f4b" />
-        <Gauge value={Math.round((summary.passingControls / totalCtl) * 100)} label="Controls passing" color="#0b6fd1" />
+        <Gauge value={summary.overall} label="Certified compliance" color={summary.overall >= 80 ? '#1a7f4b' : summary.overall > 0 ? '#0b6fd1' : '#e0902a'} />
+        <Gauge value={Math.round((summary.passingControls / totalCtl) * 100)} label="Controls passed" color="#0b6fd1" />
         <Gauge value={summary.training.rate} label="Training compliance" color="#6d28d9" />
-        <Gauge value={100 - Math.min(100, summary.carvedOut * 8)} label="Audit readiness" color="#ee6b1f" />
+        <Gauge value={scopePct} label="Active control scope" color="#ee6b1f" />
       </div>
     </div>
-    <Metrics items={[{ label: 'Overall Compliance', value: `${summary.overall}%`, color: 'text-[#1a7f4b]', icon: GaugeCircle }, { label: 'Controls Passing', value: summary.passingControls, color: 'text-[#0b6fd1]', icon: CheckCircle2 }, { label: 'Carved-Out', value: summary.carvedOut, color: summary.carvedOut > 0 ? 'text-[#b76e00]' : 'text-[#1d1d1f]', icon: AlertTriangle }, { label: 'Training Compliance', value: `${summary.training.rate}%`, color: 'text-[#6d28d9]', icon: GraduationCap }]} />
-    <div className="card-plain bg-white p-5"><div className="text-sm font-semibold text-[#1d1d1f] mb-4">Compliance by Module</div><div className="space-y-3.5">{summary.byModule.map(m => (<div key={m.module}><div className="flex items-center justify-between text-xs mb-1"><span className="text-[#515154]">{m.title}</span><span className={m.rate === 100 ? 'text-[#1a7f4b]' : 'text-[#b76e00]'}>{m.rate}% · {m.enabled}/{m.total}</span></div><div className="h-2 rounded-full bg-[#f0f0f2] overflow-hidden"><div className={`h-full ${m.rate === 100 ? 'bg-[#1a7f4b]' : 'bg-[#e0902a]'}`} style={{ width: `${m.rate}%` }} /></div></div>))}</div></div>
+    <Metrics items={[
+      { label: 'Certified Compliance', value: `${summary.overall}%`, color: summary.overall >= 80 ? 'text-[#1a7f4b]' : 'text-[#b76e00]', icon: GaugeCircle },
+      { label: 'Controls Passed', value: `${summary.passingControls}/${totalCtl}`, color: 'text-[#0b6fd1]', icon: CheckCircle2 },
+      { label: 'Pending 6-Mo Review', value: pendingCount, color: pendingCount > 0 ? 'text-[#b76e00]' : 'text-[#1a7f4b]', icon: Clock },
+      { label: 'Carved-Out', value: summary.carvedOut, color: summary.carvedOut > 0 ? 'text-[#c0392b]' : 'text-[#1d1d1f]', icon: AlertTriangle },
+    ]} />
+    <div className="card-plain bg-white p-5">
+      <div className="flex items-center justify-between gap-2 mb-4 flex-wrap">
+        <div className="text-sm font-semibold text-[#1d1d1f]">Compliance by Module (6-Month Review Cadence)</div>
+        <span className="status-pill pill-amber">Reviews occur every 6 months · open Controls &amp; Evidence to certify</span>
+      </div>
+      <div className="space-y-3.5">{summary.byModule.map(m => (
+        <div key={m.module}>
+          <div className="flex items-center justify-between text-xs mb-1">
+            <span className="text-[#515154] font-medium">{m.title}</span>
+            <span className={m.rate === 100 ? 'text-[#1a7f4b]' : 'text-[#b76e00]'}>{m.rate}% · {m.passed ?? 0}/{m.total} passed · {m.pendingReview ?? (m.total - (m.passed ?? 0) - m.disabled)} pending</span>
+          </div>
+          <div className="h-2 rounded-full bg-[#f0f0f2] overflow-hidden"><div className={`h-full transition-all ${m.rate === 100 ? 'bg-[#1a7f4b]' : m.rate > 0 ? 'bg-[#0064e0]' : 'bg-[#e0902a]'}`} style={{ width: `${m.rate}%` }} /></div>
+        </div>
+      ))}</div>
+    </div>
     {isAuditor && <div className="card-flat p-4 mt-5 flex items-center gap-3 text-sm text-[#b76e00]"><Eye size={16} /> External Auditor Examination Console, evidence, policies & attestation logs are read-only.</div>}
   </>)
 }
 
 function PolicyLibrary({ policies, onOpen, single }) {
-  return (<><Header icon={BookMarked} title={single ? 'Policies' : 'Enterprise Policy Library'} sub="Master governance documents with live clause telemetry and framework cross-walk." />
-    <div className="grid md:grid-cols-2 gap-4">{policies.map(p => (<button key={p.id} onClick={() => onOpen(p.id)} className="card-a p-5 text-left group"><div className="flex items-start justify-between"><div><div className={`text-xs ${muted} font-mono`}>{p.id} · {p.version}</div><div className="font-semibold text-[#1d1d1f] mt-1 group-hover:text-[#0071e3]">{p.title}</div></div><span className={`status-pill ${p.compliance.rate === 100 ? 'pill-green' : 'pill-amber'}`}>{p.compliance.rate}%</span></div><p className={`text-sm ${muted} mt-2 line-clamp-2`}>{p.desc}</p><div className={`flex items-center justify-between mt-3 text-xs ${muted}`}><span>{p.clauses.length} clauses · {p.compliance.disabled} carved-out</span><span className="text-[#0071e3] flex items-center gap-1">Open document <ChevronRight size={12} /></span></div></button>))}</div></>)
+  return (<><Header icon={BookMarked} title={single ? 'Policies' : 'Enterprise Policy Library'} sub="Master governance documents with live clause scope and semi-annual review tracking." />
+    <div className="grid md:grid-cols-2 gap-4">{policies.map(p => (<button key={p.id} onClick={() => onOpen(p.id)} className="card-a p-5 text-left group"><div className="flex items-start justify-between"><div><div className={`text-xs ${muted} font-mono`}>{p.id} · {p.version}</div><div className="font-semibold text-[#1d1d1f] mt-1 group-hover:text-[#0071e3]">{p.title}</div></div><span className={`status-pill ${p.compliance.rate === 100 ? 'pill-green' : 'pill-amber'}`}>{p.compliance.rate}% certified</span></div><p className={`text-sm ${muted} mt-2 line-clamp-2`}>{p.desc}</p><div className={`flex items-center justify-between mt-3 text-xs ${muted}`}><span>{p.clauses.length} clauses · {p.compliance.passed ?? 0} passed · {p.compliance.pendingReview ?? 0} pending</span><span className="text-[#0071e3] flex items-center gap-1">Open document <ChevronRight size={12} /></span></div></button>))}</div></>)
 }
 
 function ComplianceView({ module, policies }) {
-  const pols = policies.filter(p => p.module === module); const clauses = pols.flatMap(p => p.clauses); const passing = clauses.filter(c => c.enabled).length
-  return (<><Header icon={ShieldCheck} title="Module Compliance" sub="Real-time control pass rate derived from active policy clauses." />
-    <Metrics items={[{ label: 'Controls', value: clauses.length, icon: ListChecks }, { label: 'Passing', value: passing, color: 'text-[#1a7f4b]', icon: CheckCircle2 }, { label: 'Carved-Out', value: clauses.length - passing, color: (clauses.length - passing) ? 'text-[#b76e00]' : 'text-[#1d1d1f]', icon: AlertTriangle }, { label: 'Pass Rate', value: `${clauses.length ? Math.round(passing / clauses.length * 100) : 100}%`, color: 'text-[#0b6fd1]', icon: GaugeCircle }]} />
-    <Table cols={['Control', 'Requirement', 'Frameworks', 'Status']} rows={clauses} render={(c) => (<><td className={mono}>{c.id}</td><td className="max-w-md text-[#515154]">{c.title}</td><td className="flex gap-1 flex-wrap max-w-xs">{c.fw.map(f => <span key={f} className={`fw-badge ${fwClass(f)}`}>{f}</span>)}</td><td><Pill status={c.enabled ? 'Passing' : 'Carved-Out'} /></td></>)} /></>)
+  const pols = policies.filter(p => p.module === module)
+  const clauses = pols.flatMap(p => p.clauses)
+  const passed = clauses.filter(c => c.enabled && c.reviewStatus === 'Passed').length
+  const pending = clauses.filter(c => c.enabled && (!c.reviewStatus || c.reviewStatus === 'Pending Review' || c.reviewStatus === 'In Review')).length
+  const carved = clauses.filter(c => !c.enabled).length
+  return (<><Header icon={ShieldCheck} title="Module Compliance" sub="Semi-annual (6-month) control certification status synced with the Unified Compliance Hub." />
+    <Metrics items={[
+      { label: 'Controls', value: clauses.length, icon: ListChecks },
+      { label: 'Certified Passed', value: passed, color: 'text-[#1a7f4b]', icon: CheckCircle2 },
+      { label: 'Pending 6-Mo Review', value: pending, color: pending ? 'text-[#b76e00]' : 'text-[#1d1d1f]', icon: Clock },
+      { label: 'Certified Rate', value: `${clauses.length ? Math.round((passed / clauses.length) * 100) : 0}%`, color: 'text-[#0b6fd1]', icon: GaugeCircle },
+    ]} />
+    <Table cols={['Control', 'Requirement', 'Frameworks', 'Next 6-Mo Due', 'Status']} rows={clauses} render={(c) => (<><td className={mono}>{c.id}</td><td className="max-w-md text-[#515154]">{c.title}</td><td className="flex gap-1 flex-wrap max-w-xs">{c.fw.map(f => <span key={f} className={`fw-badge ${fwClass(f)}`}>{f}</span>)}</td><td className="text-xs font-mono text-[#6e6e73]">{c.nextReviewDue || '—'}</td><td><Pill status={!c.enabled ? 'Carved-Out' : (c.reviewStatus || 'Pending Review')} /></td></>)} /></>)
 }
 
 function PolicyDoc({ policy, onClose, onToggle, isAuditor }) {

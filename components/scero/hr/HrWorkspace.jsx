@@ -4,8 +4,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import {
   LayoutDashboard, Briefcase, GitBranch, Users, Network, Calendar, DollarSign,
-  ShieldCheck, X, Power, LayoutGrid, ArrowRight, Eye, Maximize2, Minimize2,
-  UserMinus, Sparkles, Mail,
+  ShieldCheck, X, Power, LayoutGrid, Eye, Maximize2, Minimize2,
+  UserMinus, BookMarked, ClipboardCheck, Scale,
 } from 'lucide-react'
 import { SceroMark } from '@/components/scero/admin/AdminShell'
 import { Copilot } from '@/components/scero/Copilot'
@@ -16,7 +16,7 @@ import { HrOnboardingView } from './HrOnboardingView'
 import { HrPeopleView, HrOrgChartView } from './HrPeopleAndOrgView'
 import { HrAbsencesView } from './HrAbsencesView'
 import { HrPayrollView } from './HrPayrollView'
-import { HrGovernanceView } from './HrGovernanceView'
+import { HrGovernanceView, HrOffboardingView, HrPoliciesView, HrComplianceView } from './HrGovernanceView'
 
 const fmtMoney = (n) => `$${Math.round(Number(n || 0)).toLocaleString()}`
 
@@ -91,14 +91,14 @@ export function HrWorkspace({ auth, api, onLogout }) {
     },
     {
       id: 'hiring',
-      short: 'Hiring',
-      label: 'Hiring & ATS',
-      badge: 'RECRUITING',
-      stat: m ? `${m.activeCandidates} candidates` : 'ATS',
+      short: 'Recruitment',
+      label: 'Recruitment',
+      badge: 'RECRUITMENT',
+      stat: m ? `${m.activeCandidates} candidates` : 'Hiring',
       statTone: 'pill-blue',
       grad: 'grad-indigo',
       icon: Briefcase,
-      desc: 'Open requisitions, candidate Kanban pipeline, scorecards & 1-click onboarding launch.',
+      desc: 'Job openings with JD attachments, candidate Resume + Applied JD viewer & 1-click onboarding.',
     },
     {
       id: 'onboarding',
@@ -169,13 +169,35 @@ export function HrWorkspace({ auth, api, onLogout }) {
     {
       id: 'governance',
       short: 'Governance',
-      label: 'HR Governance & Policy',
-      badge: 'POL-HR-01',
+      label: 'HR Governance',
+      badge: 'HR-06 & LEDGER',
       stat: m?.pendingRoleChanges ? `${m.pendingRoleChanges} HR-06 open` : 'All clear',
       statTone: m?.pendingRoleChanges ? 'pill-amber' : 'pill-green',
       grad: 'grad-teal',
-      icon: ShieldCheck,
-      desc: 'Role change RBAC recertification (HR-06), disciplinary ledger & live SOC 2 / ISO 27001 HR clauses.',
+      icon: Scale,
+      desc: 'Role change RBAC recertification (HR-06) and immutable disciplinary & policy enforcement ledger.',
+    },
+    {
+      id: 'policies',
+      short: 'HR Policies',
+      label: 'HR Policies',
+      badge: 'POL-HR-01',
+      stat: 'Master Policy',
+      statTone: 'pill-blue',
+      grad: 'grad-slate',
+      icon: BookMarked,
+      desc: 'Master HR Security & People Operations policy (POL-HR-01) with live clause scope toggles.',
+    },
+    {
+      id: 'compliance',
+      short: 'HR Compliance',
+      label: 'HR Compliance',
+      badge: '6-MO REVIEW',
+      stat: m ? `${m.hrComplianceRate}% certified` : 'Pending',
+      statTone: m?.hrComplianceRate === 100 ? 'pill-green' : 'pill-amber',
+      grad: 'grad-cyan',
+      icon: ClipboardCheck,
+      desc: 'Dedicated HR control verification (HR-01 to HR-07) on a semi-annual review cycle synced with Compliance Hub.',
     },
   ]
 
@@ -215,9 +237,15 @@ export function HrWorkspace({ auth, api, onLogout }) {
           <div className="ml-auto flex items-center gap-2.5">
             {isAuditor && <span className="status-pill pill-amber"><Eye size={11} /> READ-ONLY</span>}
             {m && (
-              <div className="hidden md:flex items-center gap-2 bg-white/95 border border-[#e5e5ea] rounded-full px-3.5 py-1.5 text-xs font-semibold text-[#1a7f4b] shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-                <span className="pulse-dot" /> {m.hrComplianceRate}% HR Compliant
-              </div>
+              <button
+                onClick={() => openModule('compliance')}
+                className={`hidden md:flex items-center gap-2 bg-white/95 border border-[#e5e5ea] rounded-full px-3.5 py-1.5 text-xs font-semibold shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:border-[#0064e0] transition ${
+                  m.hrComplianceRate >= 80 ? 'text-[#1a7f4b]' : 'text-[#b76e00]'
+                }`}
+              >
+                <span className={`w-2 h-2 rounded-full ${m.hrComplianceRate >= 80 ? 'bg-[#1a7f4b]' : 'bg-[#e0902a]'}`} />
+                {m.hrComplianceRate}% HR Verified{m.hrPendingReviews ? ` · ${m.hrPendingReviews} pending` : ''}
+              </button>
             )}
             <a href="/?os=1" className="btn-outline !py-1.5 !px-3.5 !text-xs bg-white/90">
               <LayoutGrid size={13} className="text-[#0064e0]" />
@@ -410,10 +438,16 @@ export function HrWorkspace({ auth, api, onLogout }) {
                 <HrPayrollView data={data} api={api} reload={load} isAuditor={isAuditor} />
               )}
               {activeModule === 'offboarding' && (
-                <HrGovernanceView key="offboarding" data={data} api={api} reload={load} isAuditor={isAuditor} initialTab="offboarding" />
+                <HrOffboardingView data={data} api={api} reload={load} isAuditor={isAuditor} />
               )}
               {activeModule === 'governance' && (
-                <HrGovernanceView key="governance" data={data} api={api} reload={load} isAuditor={isAuditor} initialTab="rolechange" />
+                <HrGovernanceView data={data} api={api} reload={load} isAuditor={isAuditor} />
+              )}
+              {activeModule === 'policies' && (
+                <HrPoliciesView data={data} api={api} reload={load} isAuditor={isAuditor} />
+              )}
+              {activeModule === 'compliance' && (
+                <HrComplianceView data={data} api={api} reload={load} isAuditor={isAuditor} />
               )}
             </div>
           </div>

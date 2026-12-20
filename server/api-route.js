@@ -7,6 +7,7 @@ import { handlePublicTrust, handleTrustAdmin } from '@/lib/scero/trust'
 import { handleCopilot } from '@/lib/scero/copilot'
 import { handleAdminPortals } from '@/lib/scero/adminApi'
 import { hashPassword, verifyPassword } from '@/lib/scero/hash'
+import { sendSmtpEmail } from '@/lib/scero/smtpMailer'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -514,6 +515,53 @@ async function handleRoute(request, { params }) {
       await db.collection('calendar_controls').insertOne(ctrl)
       await writeAudit(db, orgId, auth.email, 'CALENDAR_ADD', body.code, `Scheduled control ${body.title}`)
       return json(stripId(ctrl))
+    }
+
+    // ---- SMTP Mail Server (Real Email Delivery for HR Onboarding & BGV) ----
+    if (route === '/smtp/verify' && method === 'POST') {
+      try {
+        const body = await request.json()
+        const cfg = body.smtp || body
+        const result = await sendSmtpEmail({
+          host: cfg.host || body.smtpHost || process.env.SMTP_HOST,
+          port: cfg.port || body.smtpPort || process.env.SMTP_PORT || 587,
+          secure: cfg.secure ?? body.smtpSecure ?? (String(process.env.SMTP_SECURE || '').toLowerCase() === 'true'),
+          user: cfg.user || body.smtpUser || process.env.SMTP_USER,
+          pass: cfg.pass || body.smtpPass || process.env.SMTP_PASS,
+          from: cfg.from || body.from || process.env.SMTP_FROM || 'support@scero.com',
+          verifyOnly: true,
+        })
+        return json(result, 200)
+      } catch (e) {
+        return json({ ok: false, error: e.message }, 400)
+      }
+    }
+
+    if (route === '/smtp/send' && method === 'POST') {
+      if (isAuditor) return json({ error: 'Read-only role' }, 403)
+      try {
+        const body = await request.json()
+        const cfg = body.smtp || {}
+        const result = await sendSmtpEmail({
+          host: cfg.host || body.smtpHost || process.env.SMTP_HOST,
+          port: cfg.port || body.smtpPort || process.env.SMTP_PORT || 587,
+          secure: cfg.secure ?? body.smtpSecure ?? (String(process.env.SMTP_SECURE || '').toLowerCase() === 'true'),
+          user: cfg.user || body.smtpUser || process.env.SMTP_USER,
+          pass: cfg.pass || body.smtpPass || process.env.SMTP_PASS,
+          from: body.from || cfg.from || process.env.SMTP_FROM || 'support@scero.com',
+          to: body.to,
+          cc: body.cc,
+          subject: body.subject,
+          text: body.text || body.body,
+          html: body.html,
+        })
+        if (result.ok) {
+          await writeAudit(db, orgId, auth.email, 'SMTP_EMAIL_SENT', result.messageId || 'SMTP', `Sent SMTP email to ${body.to}: ${body.subject}`)
+        }
+        return json(result, 200)
+      } catch (e) {
+        return json({ ok: false, error: e.message }, 502)
+      }
     }
 
     return json({ error: `Route ${route} not found` }, 404)

@@ -67,7 +67,7 @@ export function HrDashboardView({ data, auth, onNavigate, onDecideLeave, onAppro
       target: 'people',
     },
     {
-      label: 'Hiring Pipeline',
+      label: 'Recruitment Pipeline',
       value: m.activeCandidates,
       meta: `${m.openJobs} open roles`,
       metaTone: 'text-[#0064e0] bg-[#eef4ff]',
@@ -117,7 +117,7 @@ export function HrDashboardView({ data, auth, onNavigate, onDecideLeave, onAppro
           {!isAuditor && (
             <div className="flex items-center gap-2.5 flex-wrap">
               <button onClick={() => onNavigate('hiring')} className="btn-outline !py-2.5 !px-4 !text-xs bg-white">
-                <Briefcase size={14} className="text-[#0064e0]" /> Hiring & ATS
+                <Briefcase size={14} className="text-[#0064e0]" /> Recruitment
               </button>
               <button onClick={() => onNavigate('payroll')} className="btn-outline !py-2.5 !px-4 !text-xs bg-white">
                 <DollarSign size={14} className="text-[#1a7f4b]" /> Payroll Run
@@ -176,12 +176,14 @@ export function HrDashboardView({ data, auth, onNavigate, onDecideLeave, onAppro
           </div>
           <div className="w-9 h-9 rounded-xl bg-[#eef4ff] flex items-center justify-center"><Mail size={16} className="text-[#0064e0]" /></div>
         </button>
-        <button onClick={() => onNavigate('governance')} className="bg-white rounded-2xl px-4 py-3.5 border border-[#e5e5ea] hover:border-[#0064e0] transition flex items-center justify-between text-left shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+        <button onClick={() => onNavigate('compliance')} className="bg-white rounded-2xl px-4 py-3.5 border border-[#e5e5ea] hover:border-[#0064e0] transition flex items-center justify-between text-left shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
           <div>
-            <div className="text-[11px] font-semibold text-[#86868b] uppercase tracking-wide">HR Policy Score</div>
-            <div className="text-xl font-bold text-[#1a7f4b] mt-0.5">{m.hrComplianceRate}%</div>
+            <div className="text-[11px] font-semibold text-[#86868b] uppercase tracking-wide">HR Compliance (6-Mo)</div>
+            <div className={`text-xl font-bold mt-0.5 ${m.hrComplianceRate >= 80 ? 'text-[#1a7f4b]' : 'text-[#b76e00]'}`}>
+              {m.hrComplianceRate}% <span className="text-xs font-medium text-[#86868b]">{m.hrPendingReviews ? `(${m.hrPendingReviews} pending)` : 'verified'}</span>
+            </div>
           </div>
-          <div className="w-9 h-9 rounded-xl bg-[#e3f6ec] flex items-center justify-center"><ShieldCheck size={16} className="text-[#1a7f4b]" /></div>
+          <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${m.hrComplianceRate >= 80 ? 'bg-[#e3f6ec]' : 'bg-[#fef3e0]'}`}><ShieldCheck size={16} className={m.hrComplianceRate >= 80 ? 'text-[#1a7f4b]' : 'text-[#b76e00]'} /></div>
         </button>
         <button onClick={() => onNavigate('payroll')} className="bg-white rounded-2xl px-4 py-3.5 border border-[#e5e5ea] hover:border-[#0064e0] transition flex items-center justify-between text-left shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
           <div>

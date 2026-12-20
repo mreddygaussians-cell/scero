@@ -128,7 +128,8 @@ function useApi(token) {
 
 /* ------------------------------------------------------------------ APPS */
 const APPS = [
-  { id: 'hr', label: 'HR Suite', icon: Users, grad: 'grad-pink', badge: 'HR MANAGEMENT', kind: 'suite', module: 'HR', tag: 'End-to-end HR: Hiring ATS, 12-stop Onboarding Pipeline, People Directory, Org Chart, Absences, Payroll & Compliance.',
+  {
+    id: 'hr', label: 'HR Suite', icon: Users, grad: 'grad-pink', badge: 'HR MANAGEMENT', kind: 'suite', module: 'HR', tag: 'End-to-end HR: Recruitment, 12-stop Onboarding Pipeline, People Directory, Org Chart, Absences, Payroll, HR Governance, HR Policies & HR Compliance.',
     subapps: [
       { id: 'registry', label: 'Employee Registry', icon: Users, type: 'employees' },
       { id: 'orgtree', label: 'Org Hierarchy Tree', icon: Network, type: 'orgtree' },
@@ -331,7 +332,7 @@ const MODULE_GROUPS = [
   { g: 'Resilience & Trust', ids: ['resilience', 'trust'] },
 ]
 const MODULE_DESC = {
-  hr: 'End-to-end HR Management: Hiring ATS, 12-stop Metro Line Onboarding Pipeline, People Directory, Org Chart, Absences Calendar, Payroll & HR Governance.',
+  hr: 'End-to-end HR Management: Recruitment, 12-stop Metro Line Onboarding Pipeline, People Directory, Org Chart, Absences Calendar, Payroll, HR Governance, HR Policies & HR Compliance.',
   train: 'Mandatory awareness, role-based modules, policy attestation and an annual re-invitation engine.',
   iam: 'Ticket-backed provisioning, quarterly access reviews, FIDO2 privileged accounts and a global kill switch.',
   vrm: 'End-to-end Vendor Management (TPRM): 6-stop Intake Metro Pipeline, automated Security Questionnaires, SOC 2/DPA Evidence Vault, Risk Findings, Annual Reviews & Certificate of Destruction Vault.',
@@ -1629,29 +1630,35 @@ function AuditLog({ logs }) {
 }
 function Hub({ summary, onExport, isAuditor }) {
   if (!summary) return <div className={muted}>Loading…</div>
-  return (<><Header icon={GaugeCircle} title="Unified Compliance Hub" sub="Continuous compliance posture across all frameworks and modules." right={<button onClick={onExport} className="btn-blue !py-2.5 !px-4 text-sm"><FileText size={15} /> Export CPA Evidence</button>} />
+  const totalCtl = Math.max(1, summary.totalControls || (summary.passingControls + summary.carvedOut))
+  const pendingCount = summary.pendingReview ?? Math.max(0, totalCtl - summary.passingControls - summary.carvedOut)
+  const scopePct = Math.round(((summary.activeScope ?? (totalCtl - summary.carvedOut)) / totalCtl) * 100)
+  return (<><Header icon={GaugeCircle} title="Unified Compliance Hub" sub="Platform-wide compliance posture across all Scero modules on a semi-annual (6-month) review cycle." right={<button onClick={onExport} className="btn-blue !py-2.5 !px-4 text-sm"><FileText size={15} /> Export CPA Evidence</button>} />
     <div className="card-plain bg-white p-6 mb-6">
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 place-items-center">
-        <Gauge value={summary.overall} label="Overall posture" color="#1a7f4b" />
-        <Gauge value={Math.round(summary.passingControls / (summary.passingControls + summary.carvedOut) * 100)} label="Controls passing" color="#0b6fd1" />
+        <Gauge value={summary.overall} label="Certified compliance" color={summary.overall >= 80 ? '#1a7f4b' : '#e0902a'} />
+        <Gauge value={Math.round((summary.passingControls / totalCtl) * 100)} label="Controls passed" color="#0b6fd1" />
         <Gauge value={summary.training.rate} label="Training compliance" color="#6d28d9" />
-        <Gauge value={100 - Math.min(100, summary.carvedOut * 8)} label="Audit readiness" color="#ee6b1f" />
+        <Gauge value={scopePct} label="Active control scope" color="#ee6b1f" />
       </div>
     </div>
-    <Metrics items={[{ label: 'Overall Compliance', value: `${summary.overall}%`, color: 'text-[#1a7f4b]', icon: GaugeCircle }, { label: 'Controls Passing', value: summary.passingControls, color: 'text-[#0b6fd1]', icon: CheckCircle2 }, { label: 'Carved-Out', value: summary.carvedOut, color: summary.carvedOut > 0 ? 'text-[#b76e00]' : 'text-[#1d1d1f]', icon: AlertTriangle }, { label: 'Training Compliance', value: `${summary.training.rate}%`, color: 'text-[#6d28d9]', icon: GraduationCap }]} />
-    <div className="card-plain bg-white p-5"><div className="text-sm font-semibold text-[#1d1d1f] mb-4">Compliance by Module</div><div className="space-y-3.5">{summary.byModule.map(m => (<div key={m.module}><div className="flex items-center justify-between text-xs mb-1"><span className="text-[#515154]">{m.title}</span><span className={m.rate === 100 ? 'text-[#1a7f4b]' : 'text-[#b76e00]'}>{m.rate}% · {m.enabled}/{m.total}</span></div><div className="h-2 rounded-full bg-[#f0f0f2] overflow-hidden"><div className={`h-full ${m.rate === 100 ? 'bg-[#1a7f4b]' : 'bg-[#e0902a]'}`} style={{ width: `${m.rate}%` }} /></div></div>))}</div></div>
+    <Metrics items={[{ label: 'Certified Compliance', value: `${summary.overall}%`, color: summary.overall >= 80 ? 'text-[#1a7f4b]' : 'text-[#b76e00]', icon: GaugeCircle }, { label: 'Controls Passed', value: `${summary.passingControls}/${totalCtl}`, color: 'text-[#0b6fd1]', icon: CheckCircle2 }, { label: 'Pending 6-Mo Review', value: pendingCount, color: pendingCount > 0 ? 'text-[#b76e00]' : 'text-[#1a7f4b]', icon: Clock }, { label: 'Carved-Out', value: summary.carvedOut, color: summary.carvedOut > 0 ? 'text-[#c0392b]' : 'text-[#1d1d1f]', icon: AlertTriangle }]} />
+    <div className="card-plain bg-white p-5"><div className="text-sm font-semibold text-[#1d1d1f] mb-4">Compliance by Module (6-Month Review Cadence)</div><div className="space-y-3.5">{summary.byModule.map(m => (<div key={m.module}><div className="flex items-center justify-between text-xs mb-1"><span className="text-[#515154]">{m.title}</span><span className={m.rate === 100 ? 'text-[#1a7f4b]' : 'text-[#b76e00]'}>{m.rate}% · {m.passed ?? 0}/{m.total} passed · {m.pendingReview ?? 0} pending</span></div><div className="h-2 rounded-full bg-[#f0f0f2] overflow-hidden"><div className={`h-full ${m.rate === 100 ? 'bg-[#1a7f4b]' : 'bg-[#e0902a]'}`} style={{ width: `${m.rate}%` }} /></div></div>))}</div></div>
     {isAuditor && <div className="card-flat p-4 mt-5 flex items-center gap-3 text-sm text-[#b76e00]"><Eye size={16} /> External Auditor Examination Console, evidence, policies & attestation logs are read-only.</div>}
   </>)
 }
 function PolicyLibrary({ policies, onOpen, single }) {
-  return (<><Header icon={BookMarked} title={single ? 'Policies' : 'Enterprise Policy Library'} sub="Master governance documents with live clause telemetry and framework cross-walk." />
-    <div className="grid md:grid-cols-2 gap-4">{policies.map(p => (<button key={p.id} onClick={() => onOpen(p.id)} className="card-a p-5 text-left group"><div className="flex items-start justify-between"><div><div className={`text-xs ${muted} font-mono`}>{p.id} · {p.version}</div><div className="font-semibold text-[#1d1d1f] mt-1 group-hover:text-[#0071e3]">{p.title}</div></div><span className={`status-pill ${p.compliance.rate === 100 ? 'pill-green' : 'pill-amber'}`}>{p.compliance.rate}%</span></div><p className={`text-sm ${muted} mt-2 line-clamp-2`}>{p.desc}</p><div className={`flex items-center justify-between mt-3 text-xs ${muted}`}><span>{p.clauses.length} clauses · {p.compliance.disabled} carved-out</span><span className="text-[#0071e3] flex items-center gap-1">Open document <ChevronRight size={12} /></span></div></button>))}</div></>)
+  return (<><Header icon={BookMarked} title={single ? 'Policies' : 'Enterprise Policy Library'} sub="Master governance documents with live clause scope and semi-annual review tracking." />
+    <div className="grid md:grid-cols-2 gap-4">{policies.map(p => (<button key={p.id} onClick={() => onOpen(p.id)} className="card-a p-5 text-left group"><div className="flex items-start justify-between"><div><div className={`text-xs ${muted} font-mono`}>{p.id} · {p.version}</div><div className="font-semibold text-[#1d1d1f] mt-1 group-hover:text-[#0071e3]">{p.title}</div></div><span className={`status-pill ${p.compliance.rate === 100 ? 'pill-green' : 'pill-amber'}`}>{p.compliance.rate}% certified</span></div><p className={`text-sm ${muted} mt-2 line-clamp-2`}>{p.desc}</p><div className={`flex items-center justify-between mt-3 text-xs ${muted}`}><span>{p.clauses.length} clauses · {p.compliance.passed ?? 0} passed · {p.compliance.pendingReview ?? 0} pending</span><span className="text-[#0071e3] flex items-center gap-1">Open document <ChevronRight size={12} /></span></div></button>))}</div></>)
 }
 function ComplianceView({ module, policies }) {
-  const pols = policies.filter(p => p.module === module); const clauses = pols.flatMap(p => p.clauses); const passing = clauses.filter(c => c.enabled).length
-  return (<><Header icon={ShieldCheck} title="Module Compliance" sub="Real-time control pass rate derived from active policy clauses." />
-    <Metrics items={[{ label: 'Controls', value: clauses.length, icon: ListChecks }, { label: 'Passing', value: passing, color: 'text-[#1a7f4b]', icon: CheckCircle2 }, { label: 'Carved-Out', value: clauses.length - passing, color: (clauses.length - passing) ? 'text-[#b76e00]' : 'text-[#1d1d1f]', icon: AlertTriangle }, { label: 'Pass Rate', value: `${clauses.length ? Math.round(passing / clauses.length * 100) : 100}%`, color: 'text-[#0b6fd1]', icon: GaugeCircle }]} />
-    <Table cols={['Control', 'Requirement', 'Frameworks', 'Status']} rows={clauses} render={(c) => (<><td className={mono}>{c.id}</td><td className="max-w-md text-[#515154]">{c.title}</td><td className="flex gap-1 flex-wrap max-w-xs">{c.fw.map(f => <span key={f} className={`fw-badge ${fwClass(f)}`}>{f}</span>)}</td><td><Pill status={c.enabled ? 'Passing' : 'Carved-Out'} /></td></>)} /></>)
+  const pols = policies.filter(p => p.module === module)
+  const clauses = pols.flatMap(p => p.clauses)
+  const passed = clauses.filter(c => c.enabled && c.reviewStatus === 'Passed').length
+  const pending = clauses.filter(c => c.enabled && (!c.reviewStatus || c.reviewStatus === 'Pending Review' || c.reviewStatus === 'In Review')).length
+  return (<><Header icon={ShieldCheck} title="Module Compliance" sub="Semi-annual (6-month) control certification status synced with the Unified Compliance Hub." />
+    <Metrics items={[{ label: 'Controls', value: clauses.length, icon: ListChecks }, { label: 'Certified Passed', value: passed, color: 'text-[#1a7f4b]', icon: CheckCircle2 }, { label: 'Pending 6-Mo Review', value: pending, color: pending ? 'text-[#b76e00]' : 'text-[#1d1d1f]', icon: Clock }, { label: 'Certified Rate', value: `${clauses.length ? Math.round((passed / clauses.length) * 100) : 0}%`, color: 'text-[#0b6fd1]', icon: GaugeCircle }]} />
+    <Table cols={['Control', 'Requirement', 'Frameworks', 'Status']} rows={clauses} render={(c) => (<><td className={mono}>{c.id}</td><td className="max-w-md text-[#515154]">{c.title}</td><td className="flex gap-1 flex-wrap max-w-xs">{c.fw.map(f => <span key={f} className={`fw-badge ${fwClass(f)}`}>{f}</span>)}</td><td><Pill status={!c.enabled ? 'Carved-Out' : (c.reviewStatus || 'Pending Review')} /></td></>)} /></>)
 }
 function PolicyDoc({ policy, onClose, onToggle, isAuditor }) {
   if (!policy) return null
