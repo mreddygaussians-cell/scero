@@ -244,16 +244,12 @@ async function handleRoute(request, { params }) {
     // ---- AUTH ----
     if (route === '/auth/login' && method === 'POST') {
       const body = await request.json()
-      const { email, password, mfaToken, tenantSlug } = body || {}
+      const { email, password } = body || {}
       const user = await db.collection('users').findOne({ email: (email || '').toLowerCase().trim() })
       if (!user || !verifyPassword(user, password)) return json({ error: 'Invalid credentials' }, 401)
-      if (user.mfaEnabled && (!mfaToken || String(mfaToken).replace(/\s/g,'').length < 6)) {
-        return json({ error: 'MFA token required (6 digits)' }, 401)
-      }
       const org = await db.collection('organizations').findOne({ id: user.org_id })
-      if (tenantSlug && org && org.slug !== tenantSlug) return json({ error: 'Tenant mismatch for user' }, 403)
       const token = signToken({ sub: user.id, email: user.email, role: user.role, org_id: user.org_id, name: user.name })
-      await writeAudit(db, user.org_id, user.email, 'LOGIN', 'session', `${user.role} authenticated via MFA${tenantSlug ? ' (tenant '+tenantSlug+')' : ''}`)
+      await writeAudit(db, user.org_id, user.email, 'LOGIN', 'session', `${user.role} signed in`)
       return json({ token, user: { id: user.id, email: user.email, name: user.name, role: user.role, org_id: user.org_id, apps: user.apps || null }, org: stripId(org) })
     }
 

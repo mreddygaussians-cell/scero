@@ -628,7 +628,7 @@ export function SceroModulePage({ moduleId }) {
     try {
       const data = await requestApi(API, '/auth/login', {
         method: 'POST',
-        body: JSON.stringify({ email: email.trim(), password, mfaToken: mfa, tenantSlug: tenant.trim() }),
+        body: JSON.stringify({ email: email.trim(), password }),
       })
       setAuth(data)
       window.localStorage.setItem('scero_auth', JSON.stringify(data))
@@ -674,12 +674,10 @@ export function SceroModulePage({ moduleId }) {
           <p className="text-sm text-[#6e6e73] mb-7 text-center max-w-md">{app.tag}</p>
           <div className="card-a p-7 w-full max-w-[440px]">
             <h1 className="text-lg font-semibold text-[#1d1d1f]">Sign in to {app.label}</h1>
-            <p className="text-xs text-[#6e6e73] mt-0.5 mb-5">Role-scoped MFA authentication</p>
+            <p className="text-xs text-[#6e6e73] mt-0.5 mb-5">Sign in with your work email and password</p>
             <div className="space-y-3">
-              <div><label className="field-label">Organization Slug</label><input className="field" placeholder="your-organization" value={tenant} onChange={e => setTenant(e.target.value)} /></div>
               <div><label className="field-label">Work Email</label><input className="field" type="email" placeholder="you@company.com" value={email} onChange={e => setEmail(e.target.value)} /></div>
-              <div><label className="field-label">Password</label><input type="password" className="field" placeholder="Enter your password" value={password} onChange={e => setPassword(e.target.value)} /></div>
-              <div><label className="field-label flex items-center gap-1"><Fingerprint size={12} /> MFA Token (6 digits)</label><input className="field tracking-[0.28em]" maxLength={6} placeholder="000000" value={mfa} onChange={e => setMfa(e.target.value)} /></div>
+              <div><label className="field-label">Password</label><input type="password" className="field" placeholder="Enter your password" value={password} onChange={e => setPassword(e.target.value)} onKeyDown={e => e.key === 'Enter' && doLogin()} /></div>
             </div>
             <button disabled={busy} onClick={doLogin} className="btn-blue w-full justify-center mt-5">
               <LogIn size={16} /> {busy ? 'Authenticating…' : `Open ${app.label}`}

@@ -286,8 +286,6 @@ export function PortalRouteWrapper({ requiredRole, portalName, portalSubtitle, c
         body: JSON.stringify({
           email: email.trim(),
           password,
-          mfaToken: mfa,
-          tenantSlug: requiredRole === 'platform_admin' ? '' : tenant.trim(),
         }),
       })
       setAuth(data)
@@ -361,26 +359,16 @@ export function PortalRouteWrapper({ requiredRole, portalName, portalSubtitle, c
 
           <div className="card-a p-7 w-full max-w-[440px]">
             <h1 className="text-lg font-semibold text-[#1d1d1f]">Sign in to {portalName}</h1>
-            <p className="text-xs text-[#6e6e73] mt-0.5 mb-5">Role-scoped MFA authentication</p>
+            <p className="text-xs text-[#6e6e73] mt-0.5 mb-5">Sign in with your work email and password</p>
 
             <div className="space-y-3">
-              {requiredRole !== 'platform_admin' && (
-                <div>
-                  <label className="field-label">Organization Slug</label>
-                  <input className="field" placeholder="your-organization" value={tenant} onChange={e => setTenant(e.target.value)} />
-                </div>
-              )}
               <div>
                 <label className="field-label">Work Email</label>
                 <input className="field" type="email" placeholder="you@company.com" value={email} onChange={e => setEmail(e.target.value)} />
               </div>
               <div>
                 <label className="field-label">Password</label>
-                <input type="password" className="field" placeholder="Enter your password" value={password} onChange={e => setPassword(e.target.value)} />
-              </div>
-              <div>
-                <label className="field-label flex items-center gap-1"><Fingerprint size={12} /> MFA Token (6 digits)</label>
-                <input className="field tracking-[0.28em]" maxLength={6} placeholder="000000" value={mfa} onChange={e => setMfa(e.target.value)} />
+                <input type="password" className="field" placeholder="Enter your password" value={password} onChange={e => setPassword(e.target.value)} onKeyDown={e => e.key === 'Enter' && doLogin()} />
               </div>
             </div>
 

@@ -981,8 +981,6 @@ function LoginGateway({ onClose, onAuth, api }) {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [mfa, setMfa] = useState('')
-  const [tenant, setTenant] = useState('')
   const [orgName, setOrgName] = useState('')
   const [role, setRole] = useState('org_superadmin')
   const [busy, setBusy] = useState(false)
@@ -990,7 +988,7 @@ function LoginGateway({ onClose, onAuth, api }) {
     if (!email.trim() || !password) { toast.error('Corporate email and password are required'); return }
     setBusy(true)
     try {
-      const data = await api('/auth/login', { method: 'POST', body: JSON.stringify({ email: email.trim(), password, mfaToken: mfa, tenantSlug: tenant.trim() }) })
+      const data = await api('/auth/login', { method: 'POST', body: JSON.stringify({ email: email.trim(), password }) })
       onAuth(data); toast.success(`Welcome, ${data.user.name}`, { description: `${data.org.name} · ${getRoleMeta(data.user.role).label}` })
     } catch (e) { toast.error('Authentication failed', { description: e.message }) } finally { setBusy(false) }
   }
@@ -998,7 +996,8 @@ function LoginGateway({ onClose, onAuth, api }) {
     if (!name.trim() || !email.trim() || !password) { toast.error('Name, email and password are required'); return }
     setBusy(true)
     try {
-      const data = await api('/auth/register', { method: 'POST', body: JSON.stringify({ name, email, password, tenantSlug: tenant, orgName, role }) })
+      const derivedSlug = (orgName || email.split('@')[1]?.split('.')[0] || 'workspace').toLowerCase().replace(/[^a-z0-9-]/g, '') || 'workspace'
+      const data = await api('/auth/register', { method: 'POST', body: JSON.stringify({ name, email, password, tenantSlug: derivedSlug, orgName, role }) })
       onAuth(data); toast.success(`Account created`, { description: `Signed in as ${data.user.email} (${data.org.name})` })
     } catch (e) { toast.error('Could not create credentials', { description: e.message }) } finally { setBusy(false) }
   }
@@ -1012,24 +1011,21 @@ function LoginGateway({ onClose, onAuth, api }) {
         <div className="card-a p-8 w-full max-w-[440px]">
           <div className="flex items-center justify-between mb-1">
             <h1 className="text-xl font-semibold text-[#1d1d1f]">{mode === 'login' ? 'Sign in to Scero' : 'Create new credentials'}</h1>
-            <button type="button" onClick={() => { setMode(m => m === 'login' ? 'register' : 'login'); setEmail(''); setPassword(''); setMfa('') }} className="text-xs font-medium text-[#0064e0] hover:underline">
+            <button type="button" onClick={() => { setMode(m => m === 'login' ? 'register' : 'login'); setEmail(''); setPassword('') }} className="text-xs font-medium text-[#0064e0] hover:underline">
               {mode === 'login' ? 'Create account' : 'Back to sign in'}
             </button>
           </div>
-          <p className="text-sm text-[#6e6e73] mb-5">{mode === 'login' ? 'Multi-tenant · RBAC · MFA-protected' : 'Provision a new workspace account'}</p>
+          <p className="text-sm text-[#6e6e73] mb-5">{mode === 'login' ? 'Sign in with your work email and password' : 'Provision a new workspace account'}</p>
           <div className="space-y-3.5">
             {mode === 'register' && (
               <>
                 <div><label className="field-label">Full name</label><input className="field" placeholder="Your full name" value={name} onChange={e => setName(e.target.value)} /></div>
-                <div><label className="field-label">Company / Tenant name (optional)</label><input className="field" placeholder="Your organization name" value={orgName} onChange={e => setOrgName(e.target.value)} /></div>
+                <div><label className="field-label">Company name (optional)</label><input className="field" placeholder="Your organization name" value={orgName} onChange={e => setOrgName(e.target.value)} /></div>
               </>
             )}
-            <div><label className="field-label">Tenant Slug <span className="font-normal text-[#86868b]">(leave blank for HQ)</span></label><input className="field" placeholder="your-organization" value={tenant} onChange={e => setTenant(e.target.value)} /></div>
             <div><label className="field-label">Corporate email</label><input className="field" type="email" placeholder="you@company.com" value={email} onChange={e => setEmail(e.target.value)} /></div>
-            <div><label className="field-label">Password</label><input type="password" className="field" placeholder="Enter your password" value={password} onChange={e => setPassword(e.target.value)} /></div>
-            {mode === 'login' ? (
-              <div><label className="field-label flex items-center gap-1"><Fingerprint size={12} /> MFA token (6 digits)</label><input className="field tracking-[0.3em]" maxLength={6} placeholder="000000" value={mfa} onChange={e => setMfa(e.target.value)} /></div>
-            ) : (
+            <div><label className="field-label">Password</label><input type="password" className="field" placeholder="Enter your password" value={password} onChange={e => setPassword(e.target.value)} onKeyDown={e => e.key === 'Enter' && (mode === 'login' ? doLogin() : doRegister())} /></div>
+            {mode === 'register' && (
               <div><label className="field-label">Role</label><select className="field" value={role} onChange={e => setRole(e.target.value)}><option value="org_superadmin">Organization Super Admin</option><option value="auditor">External Auditor (read-only)</option></select></div>
             )}
           </div>
