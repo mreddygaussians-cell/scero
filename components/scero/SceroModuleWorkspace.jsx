@@ -92,8 +92,8 @@ export const MODULE_APPS = [
     subapps: [{ id: 'vuln', label: 'CVE Scan & SLA', icon: ShieldAlert, type: 'vuln' }] },
   { id: 'siem', label: 'SIEM & Audit Logging', icon: Activity, grad: 'grad-sky', badge: 'RETENTION', kind: 'module', tag: 'Immutable WORM event streams & retention.',
     subapps: [{ id: 'siem', label: 'Event Stream (WORM)', icon: Activity, type: 'siem' }] },
-  { id: 'snow', label: 'ServiceNow ITSM', icon: Workflow, grad: 'grad-blue', badge: 'TICKETS', kind: 'module', tag: 'Bi-directional ticket integration.',
-    subapps: [{ id: 'snow', label: 'Ticket Bridge', icon: Workflow, type: 'servicenow' }] },
+  { id: 'snow', label: 'ServiceDesk ITSM', icon: Workflow, grad: 'grad-blue', badge: 'TICKETS', kind: 'module', tag: 'Full-fledged organization ticketing with Manager Team views, Smart AI Triage, SLAs, War Rooms & Service Catalog.',
+    subapps: [{ id: 'snow', label: 'ServiceDesk ITSM', icon: Workflow, type: 'servicenow' }] },
   { id: 'pol', label: 'Policies Library', icon: BookMarked, grad: 'grad-brand', badge: 'GOVERNANCE', kind: 'module', tag: 'Master governance docs with live clause telemetry.',
     subapps: [
       { id: 'all', label: 'All Enterprise Policies', icon: BookMarked, type: 'policyLibrary' },
@@ -580,6 +580,10 @@ export function SceroModulePage({ moduleId }) {
     }
     if (moduleId === 'integrations' && typeof window !== 'undefined') {
       window.location.replace('/modules/integrations/')
+      return
+    }
+    if (moduleId === 'snow' && typeof window !== 'undefined') {
+      window.location.replace('/modules/snow/')
       return
     }
     try {

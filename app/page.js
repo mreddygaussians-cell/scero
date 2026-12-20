@@ -240,8 +240,8 @@ const APPS = [
     subapps: [{ id: 'siem', label: 'Event Stream (WORM)', icon: Activity, type: 'siem' }]
   },
   {
-    id: 'snow', label: 'ServiceNow ITSM', icon: Workflow, grad: 'grad-blue', badge: 'TICKETS', kind: 'module', tag: 'Bi-directional ticket integration.',
-    subapps: [{ id: 'snow', label: 'Ticket Bridge', icon: Workflow, type: 'servicenow' }]
+    id: 'snow', label: 'ServiceDesk ITSM', icon: Workflow, grad: 'grad-blue', badge: 'TICKETS', kind: 'module', tag: 'Organization-wide ITSM ticketing: anyone-to-anyone assignment, Manager Team views, Smart AI Triage, SLAs & War Rooms.',
+    subapps: [{ id: 'snow', label: 'ServiceDesk ITSM', icon: Workflow, type: 'servicenow' }]
   },
   {
     id: 'integrations', label: 'Integrations', icon: Plug, grad: 'grad-indigo', badge: 'CONNECTORS', kind: 'suite', tag: 'Connect AWS, Okta, GitHub, Jamf, CrowdStrike, Slack, Jira, Workday & webhooks with real-time evidence sync.',
@@ -344,7 +344,7 @@ const MODULE_DESC = {
   mdm: 'Jamf / Intune remote wipe and lock telemetry across the fleet.',
   vuln: 'Automated weekly CVE scans with a 7-day remediation SLA tracker.',
   siem: 'WORM log retention and immutable event streams for forensics.',
-  snow: 'Bi-directional ServiceNow ticket integration for change and incidents.',
+  snow: 'Full-fledged organization ticketing (ITSM): anyone-to-anyone assignment, Manager Team visibility & workload balancing, AI Smart Triage, SLA timers, P1 War Rooms, CAB Change Calendar & Knowledge Base.',
   integrations: 'Pluggable connector hub for AWS, Okta, Entra ID, GitHub, Jamf, CrowdStrike, Slack, Jira, Workday & webhooks with live evidence sync.',
   cal: 'Recurring control scheduler with evidence-collection milestones.',
   grc: 'Enterprise risk register, master controls catalog and the framework cross-walk engine.',
