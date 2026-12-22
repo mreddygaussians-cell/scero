@@ -1,11 +1,12 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import {
   X, Clock, AlertTriangle, CheckCircle2, Sparkles, Send, Lock, MessageSquare,
   Paperclip, Upload, Download, Plus, ShieldAlert, Radio, Star, UserCheck,
   Bell, ArrowUpRight, BookOpen, CheckSquare, Square, Link2, Layers,
+  Maximize2, Minimize2,
 } from 'lucide-react'
 import { Modal, Field, Pill } from '@/components/scero/ui'
 import {
@@ -343,7 +344,16 @@ export function TicketDetailDrawer({ ticket, data, auth, api, reload, onClose, o
   const [rcaDraft, setRcaDraft] = useState(ticket.rcaNotes || '')
   const [csatHover, setCsatHover] = useState(0)
   const [csatFeedback, setCsatFeedback] = useState('')
+  const [maximized, setMaximized] = useState(false)
   const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
 
   const myEmail = String(auth?.user?.email || '').toLowerCase()
   const isWatching = (ticket.watchers || []).includes(myEmail)
@@ -477,14 +487,26 @@ export function TicketDetailDrawer({ ticket, data, auth, api, reload, onClose, o
   }
 
   return (
-    <>
-      <div className="drill-overlay" onClick={onClose} />
-      <aside className="drill-panel !max-w-4xl scero-scroll">
-        {/* Sticky Drawer Header */}
-        <div className="px-6 py-4 border-b border-[#e5e5ea] sticky top-0 bg-white/95 backdrop-blur z-20 flex items-center justify-between gap-3 flex-wrap">
-          <div className="flex items-center gap-2.5 min-w-0">
+    <div
+      className={`fixed inset-0 z-[75] flex items-center justify-center bg-[#0b1220]/50 backdrop-blur-[4px] transition-all ${
+        maximized ? 'p-2 md:p-3' : 'p-3 sm:p-6 md:p-8'
+      }`}
+      onClick={onClose}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className={`relative flex flex-col overflow-hidden bg-white border border-[#e5e5ea] shadow-[0_32px_90px_-18px_rgba(15,23,42,0.45)] animate-mac-fade transition-all ${
+          maximized
+            ? 'w-full h-full rounded-xl'
+            : 'w-full max-w-[1180px] h-[90vh] max-h-[860px] rounded-2xl'
+        }`}
+      >
+        {/* Rectangular Popup Top Header Bar */}
+        <div className="px-6 py-4 border-b border-[#e5e5ea] shrink-0 bg-[#fbfcfe] flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
             <TypeBadge type={ticket.type} />
-            <span className="font-mono text-xs font-bold text-[#0064e0]">{ticket.id}</span>
+            <span className="font-mono text-sm font-bold text-[#0064e0]">{ticket.id}</span>
+            <Pill status={ticket.status} />
             <PriorityBadge priority={ticket.priority} />
             <SlaPill sla={ticket.sla} />
             {ticket.warRoom && <span className="status-pill pill-red inline-flex items-center gap-1"><Radio size={10} /> WAR ROOM</span>}
@@ -492,7 +514,7 @@ export function TicketDetailDrawer({ ticket, data, auth, api, reload, onClose, o
           <div className="flex items-center gap-2">
             {!isAuditor && (
               <>
-                <button onClick={toggleWatch} className={`btn-outline !py-1.5 !px-3 !text-xs ${isWatching ? '!border-[#0064e0] !text-[#0064e0] !bg-[#eef4ff]' : ''}`}>
+                <button onClick={toggleWatch} className={`btn-outline !py-1.5 !px-3 !text-xs bg-white ${isWatching ? '!border-[#0064e0] !text-[#0064e0] !bg-[#eef4ff]' : ''}`}>
                   <Bell size={12} /> {isWatching ? 'Watching' : 'Watch'} ({(ticket.watchers || []).length})
                 </button>
                 <button onClick={escalateTicket} disabled={busy} className="px-3 py-1.5 rounded-full text-xs font-semibold bg-[#fdeceb] text-[#c0392b] hover:opacity-90 inline-flex items-center gap-1">
@@ -500,21 +522,40 @@ export function TicketDetailDrawer({ ticket, data, auth, api, reload, onClose, o
                 </button>
               </>
             )}
-            <button onClick={onClose} className="win-btn !w-8 !h-8"><X size={17} /></button>
+            <button
+              onClick={() => setMaximized(v => !v)}
+              title={maximized ? 'Restore popup size' : 'Expand full view'}
+              className="w-8 h-8 rounded-full bg-white border border-[#e5e5ea] hover:bg-[#f5f5f7] text-[#515154] hover:text-[#1d1d1f] flex items-center justify-center transition"
+            >
+              {maximized ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+            </button>
+            <button
+              onClick={onClose}
+              title="Close ticket (Esc)"
+              aria-label="Close ticket popup"
+              className="w-8 h-8 rounded-full bg-white border border-[#e5e5ea] hover:bg-[#fdeceb] hover:border-[#f5c2c0] text-[#1d1d1f] hover:text-[#c0392b] flex items-center justify-center transition"
+            >
+              <X size={17} strokeWidth={2.2} />
+            </button>
           </div>
         </div>
 
-        <div className="p-6 grid lg:grid-cols-12 gap-6">
-          {/* LEFT 8 COLS: Details, War Room, Approvals, Subtasks, Attachments & Threaded Conversation */}
-          <div className="lg:col-span-8 space-y-5">
-            <div>
-              <h2 className="text-lg font-bold text-[#1d1d1f] tracking-tight leading-snug">{ticket.title}</h2>
-              <div className="text-xs text-[#6e6e73] mt-1">
-                Raised by <strong className="text-[#1d1d1f]">{ticket.requesterName}</strong> ({ticket.requesterDept}) · {new Date(ticket.createdAt).toLocaleString()}
+        {/* Full-Width 2-Pane Rectangular Body (Left Main Details | Right Properties Sidebar) */}
+        <div className="flex-1 overflow-y-auto lg:overflow-hidden grid lg:grid-cols-12 min-h-0">
+          {/* LEFT 8 COLS: Full Ticket Overview, SLA, Approvals, War Room, Checklist, Attachments & Activity */}
+          <div className="lg:col-span-8 lg:overflow-y-auto scero-scroll p-6 space-y-5 bg-white">
+            <div className="pb-4 border-b border-[#f0f0f2]">
+              <h2 className="text-[1.3rem] font-bold text-[#1d1d1f] tracking-tight leading-snug">{ticket.title}</h2>
+              <div className="mt-2 flex items-center gap-3 flex-wrap text-xs text-[#6e6e73]">
+                <span>Raised by <strong className="text-[#1d1d1f]">{ticket.requesterName}</strong> ({ticket.requesterDept})</span>
+                <span className="text-[#d2d2d7]">•</span>
+                <span>Assigned to <strong className="text-[#0064e0]">{ticket.assigneeName || 'Unassigned'}</strong></span>
+                <span className="text-[#d2d2d7]">•</span>
+                <span>Created {new Date(ticket.createdAt).toLocaleString()}</span>
               </div>
-              <p className="mt-3 text-sm text-[#424245] leading-relaxed whitespace-pre-wrap bg-[#f7f8fa] border border-[#ececed] rounded-2xl p-4">
+              <div className="mt-3.5 text-sm text-[#1d1d1f] leading-relaxed whitespace-pre-wrap bg-[#f7f8fa] border border-[#e5e5ea] rounded-xl p-4">
                 {ticket.description || 'No description provided.'}
-              </p>
+              </div>
             </div>
 
             {/* LIVE SLA COUNTDOWN BAR */}
@@ -764,8 +805,8 @@ export function TicketDetailDrawer({ ticket, data, auth, api, reload, onClose, o
             </div>
           </div>
 
-          {/* RIGHT 4 COLS: Properties, Anyone-to-Anyone Reassignment, Asset/Control Links, War Room Toggle & RCA */}
-          <div className="lg:col-span-4 space-y-4">
+          {/* RIGHT 4 COLS: Dedicated Scrollable Properties Sidebar */}
+          <div className="lg:col-span-4 lg:overflow-y-auto scero-scroll p-6 space-y-4 bg-[#f7f8fa] border-t lg:border-t-0 lg:border-l border-[#e5e5ea]">
             <div className="card-flat p-4 rounded-2xl space-y-3.5">
               <div className="text-[11px] font-bold uppercase tracking-wider text-[#86868b]">Ticket Properties</div>
 
@@ -855,7 +896,7 @@ export function TicketDetailDrawer({ ticket, data, auth, api, reload, onClose, o
             </div>
           </div>
         </div>
-      </aside>
-    </>
+      </div>
+    </div>
   )
 }
