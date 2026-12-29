@@ -225,7 +225,7 @@ function cardHTML(c) {
   const pr = S.myProg[c.id];
   const st = pr && pr.best != null ? (pr.passed ? `<span class="done">✓ Passed · best ${pr.best}%</span>` : `<span>Best score ${pr.best}%</span>`) : "";
   return `<article class="card" style="--c:${esc(c.color)}">
-    <div class="top" style="background:radial-gradient(circle at 25% 30%, ${esc(c.color)}66, transparent 60%), var(--stage)">${VIS(c.scenes[0]?.visual || "shield", c.color)}</div>
+    <div class="top" style="background:linear-gradient(135deg, ${esc(c.color)} 0%, color-mix(in srgb, ${esc(c.color)} 72%, #0b6fd1) 100%)">${VIS(c.scenes[0]?.visual || "shield", "rgba(255,255,255,0.22)")}</div>
     <div class="body"><div style="display:flex;gap:6px;flex-wrap:wrap"><span class="tag">${c.builtin ? "Ready-made" : "Custom"}</span><span class="tag dur">~${estMin(c)} min</span></div><h3>${esc(c.title)}</h3><p>${esc(c.subtitle)}</p>
     <div class="meta">${mods(c).length > 1 ? `<span>${mods(c).length} modules</span>` : ""}<span>${c.scenes.length} scenes</span><span>${c.quiz.length} questions</span>${st}</div>
     <div class="acts"><button class="pri" data-play="${esc(c.id)}">▶ Start</button>${S.admin ? `<button class="ghost" data-edit="${esc(c.id)}">Customise</button>` : ""}</div></div></article>`;
@@ -246,7 +246,7 @@ function renderHome() {
   const add = S.admin ? `<section class="track"><div class="grid"><button class="newcard" id="newcard"><div><svg viewBox="0 0 48 48" width="44" height="44"><circle cx="24" cy="24" r="22" fill="var(--ac)"/><path d="M24 14v20M14 24h20" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg><b>Create a course</b>Paste your content and a narrated course and quiz are generated.</div></button></div></section>` : "";
   $("grid").innerHTML = (groups || `<div class="empty" style="margin-top:24px">No courses match. Try a different search or filter.</div>`) + add;
   const ic = BUILT[0];
-  if (ic) { const s = ic.scenes[4] || ic.scenes[0]; $("hero-art").innerHTML = `<div class="glow" style="position:absolute;width:70%;aspect-ratio:1;border-radius:50%;background:${ic.color};opacity:.3;filter:blur(50px);left:-10%;top:-20%"></div>${VIS(s.visual, ic.color)}<ul>${s.points.map(p => `<li>${esc(p)}</li>`).join("")}</ul><div class="bar">${esc(s.narration.split(". ")[0])}.</div>`; }
+  if (ic) { const s = ic.scenes[4] || ic.scenes[0]; $("hero-art").innerHTML = `<div class="glow" style="position:absolute;width:72%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle, rgba(42,139,230,0.38), rgba(238,107,31,0.16) 60%, transparent 75%);filter:blur(42px);left:-12%;top:-24%"></div>${VIS(s.visual, "#0064e0")}<ul>${s.points.map(p => `<li>${esc(p)}</li>`).join("")}</ul><div class="bar">${esc(s.narration.split(". ")[0])}.</div>`; }
   $("hero-new").classList.toggle("hide", !S.admin);
 }
 $("f-q").addEventListener("input", e => { LF.q = e.target.value; renderHome(); });
@@ -764,10 +764,10 @@ function renderLearn() {
     const pct = s.key === "done" ? 100 : Math.round(((pr.watched ? c.scenes.length : (pr.scene || 0)) / c.scenes.length) * 90);
     const act = s.key === "done" ? "Review" : pr.watched ? "Take quiz" : (pr.scene > 0 ? "Resume" : "Start");
     const meta = [a.due ? (s.key === "late" ? `Was due ${fmtDate(a.due)}` : `Due ${fmtDate(a.due)}`) : "No due date", `~${estMin(c)} min`, s.key === "done" ? `Score ${pr.best}% · completed ${fmtDate(pr.doneOn)}` : (pr.best != null ? `Best quiz score ${pr.best}%` : "")].filter(Boolean);
-    return `<div class="trow"><div class="tile">${VIS(c.scenes[0]?.visual || "shield", c.color)}</div><div><h3>${esc(c.title)}</h3>
+    return `<div class="trow"><div class="tile" style="background:linear-gradient(135deg, ${esc(c.color)} 0%, color-mix(in srgb, ${esc(c.color)} 72%, #0b6fd1) 100%)">${VIS(c.scenes[0]?.visual || "shield", "rgba(255,255,255,0.22)")}</div><div><h3>${esc(c.title)}</h3>
       <div class="tm"><span class="pill ${s.cls}">${s.label}</span>${meta.map(x => `<span>${esc(x)}</span>`).join("")}</div>
-      <div class="pbar"><i style="width:${pct}%;background:${esc(c.color)}"></i></div></div>
-      <button class="${s.key === "done" ? "ghost" : "pri"}" data-go="${esc(a.id)}" data-act="${act}" style="${s.key === "done" ? "" : `background:${esc(c.color)}`}">${act}</button></div>`;
+      <div class="pbar"><i style="width:${pct}%;background:#0064e0"></i></div></div>
+      <button class="${s.key === "done" ? "ghost" : "pri"}" data-go="${esc(a.id)}" data-act="${act}">${act}</button></div>`;
   };
   const pend = as.map((a, i) => [a, st[i]]).filter(x => x[1].key !== "done").sort((x, y) => (x[0].due || "9999") < (y[0].due || "9999") ? -1 : 1);
   const comp = as.map((a, i) => [a, st[i]]).filter(x => x[1].key === "done");
@@ -961,7 +961,7 @@ function results() {
     const pr = S.myProg[c.id] || {};
     recordProgress(c.id, { best: Math.max(pr.best || 0, pct), passed: !!(pr.passed || pass), attempts: (pr.attempts || 0) + 1, doneOn: pr.doneOn || (pass ? today() : ""), watched: true });
   }
-  $("r-ring").style.background = `conic-gradient(${pass ? "#1aa35a" : "#d93b3b"} ${pct}%, var(--soft) 0)`;
+  $("r-ring").style.background = `conic-gradient(${pass ? "#1a7f4b" : "#c0392b"} ${pct}%, #eef0f3 0)`;
   $("r-ring").innerHTML = `<span style="background:var(--bg);width:104px;height:104px;border-radius:50%;display:grid;place-items:center">${pct}%</span>`;
   $("r-h").textContent = pass ? "You passed. Well done!" : "Almost there";
   $("r-sub").textContent = `${right} of ${qs.length} correct · pass mark ${c.passMark}%` + (pass ? "" : ". Review the answers below and try again.");
