@@ -55,7 +55,7 @@ function readBody(req) {
 
 const server = http.createServer(async (req, res) => {
   if (req.method === 'OPTIONS') return sendJson(res, 200, { ok: true })
-  const url = (req.url || '/').split('?')[0]
+  const url = (req.url || '/').split('?')[0].replace(/\/+$/, '') || '/'
 
   if (url === '/health' && req.method === 'GET') {
     return sendJson(res, 200, {
