@@ -141,7 +141,80 @@ export function HrOnboardingView({ data, api, reload, isAuditor, openNewHireSign
     name: '', personalEmail: '', title: '', department: 'Engineering',
     managerId: data.employees[0]?.id || 'EMP-001', location: 'Bengaluru, IN',
     startDate: '', salary: 125000, cvRef: '', jdRef: '',
+    cvFile: null, jdFile: null, additionalFiles: [],
   })
+
+  const readPdfFile = async (file) => {
+    if (!file) return null
+    const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name)
+    if (!isPdf) {
+      throw new Error('Please upload a PDF file (.pdf)')
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      throw new Error('PDF file must be 5 MB or smaller')
+    }
+    const arr = await file.arrayBuffer()
+    const sha256 = await sha256Hex(arr)
+    const dataUrl = await new Promise((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(String(reader.result || ''))
+      reader.onerror = () => reject(new Error('Could not read PDF file'))
+      reader.readAsDataURL(file)
+    })
+    return {
+      id: `PDF-${Date.now().toString().slice(-5)}-${Math.random().toString(16).slice(2, 4).toUpperCase()}`,
+      fileName: file.name,
+      fileSize: file.size,
+      mimeType: 'application/pdf',
+      sha256,
+      dataUrl,
+      uploadedAt: new Date().toISOString().slice(0, 10),
+    }
+  }
+
+  const handleNewHirePdf = async (field, e) => {
+    const files = Array.from(e.target.files || [])
+    e.target.value = ''
+    if (!files.length) return
+    try {
+      if (field === 'additionalFiles') {
+        const parsed = []
+        for (const f of files) parsed.push(await readPdfFile(f))
+        setForm(prev => ({ ...prev, additionalFiles: [...(prev.additionalFiles || []), ...parsed] }))
+        toast.success(`Attached ${parsed.length} PDF file(s)`)
+      } else {
+        const parsed = await readPdfFile(files[0])
+        setForm(prev => ({
+          ...prev,
+          [field]: parsed,
+          ...(field === 'cvFile' ? { cvRef: parsed.fileName } : { jdRef: parsed.fileName }),
+        }))
+        toast.success(`Uploaded PDF: ${parsed.fileName}`)
+      }
+    } catch (err) {
+      toast.error(err.message)
+    }
+  }
+
+  const updateHireStop1Pdf = async (hire, field, e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setBusy(true)
+    try {
+      const parsed = await readPdfFile(file)
+      const payload = field === 'additionalFiles'
+        ? { additionalFiles: [...(hire.additionalFiles || []), parsed] }
+        : { [field]: parsed }
+      await api(`/hr/onboarding/${hire.id}/request-files`, { method: 'PUT', body: JSON.stringify(payload) })
+      toast.success(`Uploaded ${parsed.fileName} to ${hire.id}`)
+      await reload()
+    } catch (err) {
+      toast.error(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
 
   if (openNewHireSignal && !showNewHire) {
     setShowNewHire(true)
@@ -183,7 +256,7 @@ export function HrOnboardingView({ data, api, reload, isAuditor, openNewHireSign
       const hire = await api('/hr/onboarding', { method: 'POST', body: JSON.stringify(form) })
       toast.success(`Created ${hire.id}`, { description: `Advance Stop 1 → Stop 2 to auto-email ${hire.personalEmail} from ${hrCfg.senderEmail || 'support@scero.com'}` })
       setShowNewHire(false)
-      setForm({ name: '', personalEmail: '', title: '', department: 'Engineering', managerId: data.employees[0]?.id || 'EMP-001', location: 'Bengaluru, IN', startDate: '', salary: 125000, cvRef: '', jdRef: '' })
+      setForm({ name: '', personalEmail: '', title: '', department: 'Engineering', managerId: data.employees[0]?.id || 'EMP-001', location: 'Bengaluru, IN', startDate: '', salary: 125000, cvRef: '', jdRef: '', cvFile: null, jdFile: null, additionalFiles: [] })
       setSubTab('board')
       await reload()
     } catch (e) { toast.error(e.message) } finally { setBusy(false) }
@@ -1081,6 +1154,81 @@ export function HrOnboardingView({ data, api, reload, isAuditor, openNewHireSign
                 </div>
               </div>
 
+              {/* Stop 1 New Hire Request PDF Attachments (CV, JD & Additional PDFs) */}
+              <div>
+                <div className="flex items-center justify-between mb-2.5 flex-wrap gap-2">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-[#515154]">
+                    Stop 1 · New Hire Request PDFs (CV, JD &amp; Supporting Files)
+                  </h4>
+                  {!isAuditor && (
+                    <label className="btn-outline !py-1 !px-2.5 !text-[11px] cursor-pointer">
+                      <Upload size={11} /> Add PDF
+                      <input type="file" accept=".pdf,application/pdf" className="hidden" onChange={(e) => updateHireStop1Pdf(inspectHire, 'additionalFiles', e)} />
+                    </label>
+                  )}
+                </div>
+                <div className="grid sm:grid-cols-2 gap-2.5">
+                  {[
+                    { key: 'cvFile', label: 'Candidate CV / Resume (PDF)', file: inspectHire.cvFile, refText: inspectHire.cvRef },
+                    { key: 'jdFile', label: 'Job Description (PDF)', file: inspectHire.jdFile, refText: inspectHire.jdRef },
+                  ].map(item => (
+                    <div key={item.key} className="card-plain bg-white rounded-xl p-3.5 flex flex-col justify-between gap-2.5">
+                      <div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-bold text-[#1d1d1f]">{item.label}</span>
+                          <span className={`status-pill ${item.file ? 'pill-green' : 'pill-amber'}`}>
+                            {item.file ? 'PDF Attached' : 'Ref Only'}
+                          </span>
+                        </div>
+                        <div className="mt-1.5 text-xs text-[#1d1d1f] font-medium flex items-center gap-1.5 truncate">
+                          <FileText size={12} className="text-[#0064e0] shrink-0" />
+                          <span className="truncate">{item.file?.fileName || item.refText || 'No PDF uploaded yet'}</span>
+                        </div>
+                        {item.file && (
+                          <div className="text-[10px] font-mono text-[#86868b] mt-0.5">
+                            {formatBytes(item.file.fileSize)} · SHA-256: {(item.file.sha256 || '').slice(0, 16)}…
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {item.file?.dataUrl && (
+                          <>
+                            <button onClick={() => setPreviewDoc(item.file)} className="btn-outline !py-1 !px-2 !text-[11px]"><Eye size={11} /> Preview PDF</button>
+                            <a href={item.file.dataUrl} download={item.file.fileName} className="btn-outline !py-1 !px-2 !text-[11px]"><Download size={11} /></a>
+                          </>
+                        )}
+                        {!isAuditor && (
+                          <label className="btn-outline !py-1 !px-2.5 !text-[11px] cursor-pointer ml-auto">
+                            <Upload size={11} /> {item.file ? 'Replace PDF' : 'Upload PDF'}
+                            <input type="file" accept=".pdf,application/pdf" className="hidden" onChange={(e) => updateHireStop1Pdf(inspectHire, item.key, e)} />
+                          </label>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {(inspectHire.additionalFiles || []).length > 0 && (
+                  <div className="mt-2.5 space-y-1.5">
+                    {inspectHire.additionalFiles.map(af => (
+                      <div key={af.id || af.fileName} className="card-plain bg-white rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <FileText size={13} className="text-[#0064e0] shrink-0" />
+                          <span className="font-medium text-[#1d1d1f] truncate">{af.fileName}</span>
+                          <span className="text-[11px] text-[#86868b] shrink-0">({formatBytes(af.fileSize)})</span>
+                        </div>
+                        {af.dataUrl && (
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button onClick={() => setPreviewDoc(af)} className="btn-outline !py-1 !px-2 !text-[11px]"><Eye size={11} /> Preview</button>
+                            <a href={af.dataUrl} download={af.fileName} className="btn-outline !py-1 !px-2 !text-[11px]"><Download size={11} /></a>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               {/* Required Document Vault */}
               <div>
                 <div className="flex items-center justify-between mb-2.5">
@@ -1301,8 +1449,93 @@ export function HrOnboardingView({ data, api, reload, isAuditor, openNewHireSign
             <Field label="Target Start Date"><input type="date" className="field" value={form.startDate} onChange={e => setForm({ ...form, startDate: e.target.value })} /></Field>
             <Field label="Work Location"><input className="field" value={form.location} onChange={e => setForm({ ...form, location: e.target.value })} /></Field>
             <Field label="Annual Base Compensation (USD)"><input type="number" className="field" value={form.salary} onChange={e => setForm({ ...form, salary: Number(e.target.value) })} /></Field>
-            <Field label="CV Document Ref"><input className="field font-mono text-xs" placeholder="CV-Candidate-2026.pdf" value={form.cvRef} onChange={e => setForm({ ...form, cvRef: e.target.value })} /></Field>
-            <Field label="Job Description Ref"><input className="field font-mono text-xs" placeholder="JD-Engineering-L5.pdf" value={form.jdRef} onChange={e => setForm({ ...form, jdRef: e.target.value })} /></Field>
+            {/* Upload Candidate CV as PDF */}
+            <Field label="Upload Candidate CV / Resume (PDF)">
+              <div className="space-y-2">
+                <label className="flex items-center justify-between gap-2.5 p-3 rounded-xl border border-dashed border-[#0064e0]/50 bg-[#eef4ff]/60 hover:bg-[#eef4ff] transition cursor-pointer">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <Upload size={15} className="text-[#0064e0] shrink-0" />
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-[#1d1d1f] truncate">
+                        {form.cvFile ? form.cvFile.fileName : 'Upload CV as PDF (.pdf)'}
+                      </div>
+                      <div className="text-[11px] text-[#6e6e73]">
+                        {form.cvFile ? `${formatBytes(form.cvFile.fileSize)} · SHA-256 verified` : 'PDF only · max 5 MB'}
+                      </div>
+                    </div>
+                  </div>
+                  <span className="btn-outline !py-1 !px-2.5 !text-[11px] bg-white shrink-0">{form.cvFile ? 'Replace' : 'Choose PDF'}</span>
+                  <input type="file" accept=".pdf,application/pdf" className="hidden" onChange={(e) => handleNewHirePdf('cvFile', e)} />
+                </label>
+                {form.cvFile && (
+                  <div className="flex items-center gap-2 text-[11px]">
+                    <button type="button" onClick={() => setPreviewDoc(form.cvFile)} className="text-[#0064e0] font-semibold hover:underline inline-flex items-center gap-1"><Eye size={11} /> Preview PDF</button>
+                    <button type="button" onClick={() => setForm(f => ({ ...f, cvFile: null, cvRef: '' }))} className="text-[#c0392b] font-semibold hover:underline">Remove</button>
+                  </div>
+                )}
+              </div>
+            </Field>
+
+            {/* Upload Job Description as PDF */}
+            <Field label="Upload Job Description (PDF)">
+              <div className="space-y-2">
+                <label className="flex items-center justify-between gap-2.5 p-3 rounded-xl border border-dashed border-[#0064e0]/50 bg-[#eef4ff]/60 hover:bg-[#eef4ff] transition cursor-pointer">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <Upload size={15} className="text-[#0064e0] shrink-0" />
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-[#1d1d1f] truncate">
+                        {form.jdFile ? form.jdFile.fileName : 'Upload Job Description as PDF (.pdf)'}
+                      </div>
+                      <div className="text-[11px] text-[#6e6e73]">
+                        {form.jdFile ? `${formatBytes(form.jdFile.fileSize)} · SHA-256 verified` : 'PDF only · max 5 MB'}
+                      </div>
+                    </div>
+                  </div>
+                  <span className="btn-outline !py-1 !px-2.5 !text-[11px] bg-white shrink-0">{form.jdFile ? 'Replace' : 'Choose PDF'}</span>
+                  <input type="file" accept=".pdf,application/pdf" className="hidden" onChange={(e) => handleNewHirePdf('jdFile', e)} />
+                </label>
+                {form.jdFile && (
+                  <div className="flex items-center gap-2 text-[11px]">
+                    <button type="button" onClick={() => setPreviewDoc(form.jdFile)} className="text-[#0064e0] font-semibold hover:underline inline-flex items-center gap-1"><Eye size={11} /> Preview PDF</button>
+                    <button type="button" onClick={() => setForm(f => ({ ...f, jdFile: null, jdRef: '' }))} className="text-[#c0392b] font-semibold hover:underline">Remove</button>
+                  </div>
+                )}
+              </div>
+            </Field>
+
+            {/* Upload Additional Supporting PDFs */}
+            <Field label="Additional Onboarding PDFs (Optional — Offer Draft, Approval, Supporting Docs)" className="sm:col-span-2">
+              <div className="space-y-2">
+                <label className="flex items-center justify-between gap-2.5 p-3 rounded-xl border border-dashed border-[#d2d2d7] bg-[#f7f8fa] hover:bg-[#eef4ff]/60 hover:border-[#0064e0]/50 transition cursor-pointer">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <FileText size={15} className="text-[#0064e0] shrink-0" />
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-[#1d1d1f]">Attach one or more PDF files</div>
+                      <div className="text-[11px] text-[#6e6e73]">All uploaded PDFs are SHA-256 fingerprinted and stored in the hire&apos;s Document Vault</div>
+                    </div>
+                  </div>
+                  <span className="btn-outline !py-1 !px-2.5 !text-[11px] bg-white shrink-0">Add PDFs</span>
+                  <input type="file" multiple accept=".pdf,application/pdf" className="hidden" onChange={(e) => handleNewHirePdf('additionalFiles', e)} />
+                </label>
+                {(form.additionalFiles || []).length > 0 && (
+                  <div className="space-y-1.5">
+                    {form.additionalFiles.map(af => (
+                      <div key={af.id} className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white border border-[#e5e5ea] text-xs">
+                        <span className="flex items-center gap-2 min-w-0">
+                          <FileText size={13} className="text-[#0064e0] shrink-0" />
+                          <span className="font-medium text-[#1d1d1f] truncate">{af.fileName}</span>
+                          <span className="text-[11px] text-[#86868b] shrink-0">({formatBytes(af.fileSize)})</span>
+                        </span>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button type="button" onClick={() => setPreviewDoc(af)} className="text-[#0064e0] font-semibold hover:underline text-[11px]">Preview</button>
+                          <button type="button" onClick={() => setForm(f => ({ ...f, additionalFiles: f.additionalFiles.filter(x => x.id !== af.id) }))} className="text-[#c0392b] font-semibold hover:underline text-[11px]">Remove</button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </Field>
           </div>
         </Modal>
       )}
