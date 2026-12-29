@@ -244,7 +244,7 @@ export function HrHiringView({ data, api, reload, onGoOnboarding, isAuditor }) {
     setBusy(true)
     try {
       await api('/hr/jobs', { method: 'POST', body: JSON.stringify(newJob) })
-      toast.success('Job opening published', { description: newJob.jdFile ? `JD attached: ${newJob.jdFile.fileName}` : 'Requisition is now live in Recruitment.' })
+      toast.success('Job opening published', { description: newJob.jdFile ? `JD attached: ${newJob.jdFile.fileName}` : 'Requisition is now live in Talent Acquisition.' })
       setShowJobModal(false)
       setNewJob({
         title: '', department: 'Engineering', location: 'Bengaluru / Hybrid',
@@ -260,7 +260,7 @@ export function HrHiringView({ data, api, reload, onGoOnboarding, isAuditor }) {
     setBusy(true)
     try {
       await api('/hr/candidates', { method: 'POST', body: JSON.stringify(newCand) })
-      toast.success('Candidate added to Recruitment')
+      toast.success('Candidate added to Talent Acquisition')
       setShowCandModal(false)
       setNewCand({
         name: '', email: '', phone: '', jobId: data.jobs[0]?.id || '', location: 'Bengaluru, IN',
@@ -306,7 +306,7 @@ export function HrHiringView({ data, api, reload, onGoOnboarding, isAuditor }) {
     <>
       <Header
         icon={Briefcase}
-        title="Recruitment"
+        title="Talent Acquisition"
         sub="Post job openings with Job Description (JD) attachments, review candidate resumes side-by-side with the applied JD, and launch 12-stop onboarding."
         right={
           !isAuditor && (

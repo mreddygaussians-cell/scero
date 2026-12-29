@@ -83,7 +83,7 @@ export function HrWorkspace({ auth, api, onLogout }) {
   /* Full Real-Time HR & ATS Suite — Operational HR modules + Dedicated Separate HR Policy & HR Compliance modules */
   const internalModules = [
     { id: 'dashboard', short: 'Dashboard', label: 'HR Dashboard', badge: 'OVERVIEW', grad: 'grad-brand', icon: LayoutDashboard },
-    { id: 'hiring', short: 'Recruitment', label: 'Recruitment & ATS', badge: 'HIRING · JD & CV', grad: 'grad-indigo', icon: Briefcase },
+    { id: 'hiring', short: 'Talent Acq.', label: 'Talent Acquisition', badge: 'HIRING · JD & CV', grad: 'grad-indigo', icon: Briefcase },
     { id: 'onboarding', short: 'Onboarding', label: 'Onboarding Pipeline', badge: '12-STOP S-FLOW', grad: 'grad-pink', icon: GitBranch },
     { id: 'offboarding', short: 'Offboarding', label: 'Offboarding Pipeline', badge: '7-STOP S-FLOW', grad: 'grad-crimson', icon: UserMinus },
     { id: 'register', short: 'People', label: 'Employee Register', badge: 'STAFF DIRECTORY', grad: 'grad-blue', icon: Users },
@@ -170,7 +170,7 @@ export function HrWorkspace({ auth, api, onLogout }) {
             scero <span className="brand-word">HR &amp; ATS</span>
           </h1>
           <p className="text-[#86868b] mt-1.5 text-sm">
-            {auth?.org?.name || 'Organization'} · Recruitment, S-Curve Onboarding &amp; Offboarding, People, Absences, Payroll, Policies &amp; Compliance
+            {auth?.org?.name || 'Organization'} · Talent Acquisition, S-Curve Onboarding &amp; Offboarding, People, Absences, Payroll, Policies &amp; Compliance
           </p>
         </div>
 
