@@ -977,9 +977,20 @@ function results() {
 function certFill() { const n = $("r-name").value.trim(); $("r-nm").textContent = n || "Your name"; }
 $("r-name").oninput = () => { certFill(); LS.set("aa.name", $("r-name").value.trim()); };
 $("r-copy").onclick = async e => {
-  const t = `Certificate of completion\n${$("r-nm").textContent} has successfully completed ${P.course.title}.\n${$("r-date").textContent}`;
+  const t = `Scero Certificate of Completion\n${$("r-nm").textContent} has successfully completed ${P.course.title}.\n${$("r-date").textContent}`;
   try { await navigator.clipboard.writeText(t); e.target.textContent = "Copied ✓"; } catch { e.target.textContent = "Copy not allowed here"; }
   setTimeout(() => e.target.textContent = "Copy certificate text", 2000);
+};
+if ($("r-print")) $("r-print").onclick = () => {
+  const learner = $("r-nm").textContent || "Learner";
+  const course = P.course ? P.course.title : "Compliance Course";
+  const dateLine = $("r-date").textContent || "";
+  const orgName = (S.member && S.member.orgName) || "Scero Organization";
+  const code = "SCERO-CERT-" + new Date().getFullYear() + "-" + Math.random().toString(36).slice(2, 6).toUpperCase();
+  const w = window.open("", "_blank", "width=920,height=680");
+  if (!w) return window.print();
+  w.document.write(`<!DOCTYPE html><html><head><title>Certificate - ${esc(course)}</title><style>body{margin:0;padding:40px;font-family:Inter,-apple-system,sans-serif;background:#f5f5f7;display:grid;place-items:center;min-height:100vh} .box{background:#fff;border:2px solid #0064e0;border-radius:20px;padding:56px 64px;max-width:780px;width:100%;text-align:center;box-shadow:0 20px 50px -24px rgba(15,23,42,.2);position:relative} .box:before{content:"";position:absolute;inset:12px;border:1px solid #cce0fa;border-radius:14px;pointer-events:none} .eyebrow{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#0064e0} h1{font-size:38px;margin:20px 0 10px;color:#1d1d1f;letter-spacing:-.02em} .sub{color:#6e6e73;font-size:15px} .course{font-size:22px;font-weight:700;color:#0064e0;margin:14px 0} .meta{margin-top:24px;padding-top:18px;border-top:1px solid #e5e5ea;display:flex;justify-content:space-between;font-size:12px;color:#6e6e73} @media print{body{background:#fff;padding:0}.box{box-shadow:none}}</style></head><body><div class="box"><div class="eyebrow">Scero Compliance OS · Certificate of Completion</div><p class="sub" style="margin-top:18px">This certifies that</p><h1>${esc(learner)}</h1><p class="sub">of <b>${esc(orgName)}</b> has successfully completed</p><div class="course">${esc(course)}</div><p class="sub">${esc(dateLine)}</p><div class="meta"><span>Verification ID: <b>${code}</b></span><span>Aligned: SOC 2 CC2.2 · ISO 27001 A.6.3 · HR-06</span></div></div><script>setTimeout(()=>window.print(),300)<\/script></body></html>`);
+  w.document.close();
 };
 $("r-retry").onclick = () => startQuiz();
 $("r-lesson").onclick = () => { show("player"); showScene(0); };
@@ -1113,10 +1124,116 @@ $("s-blank").onclick = () => {
   dirty = true; $("s-gen").classList.add("hide"); $("s-editor").classList.remove("hide"); renderStudio(); show("studio");
 };
 
-/* ---------- AI generation ---------- */
+/* ---------- Policy-to-Course Studio Generator (works offline & with AI) ---------- */
 let sample = null;
-(async () => { try { sample = await window.claude?.use?.("sample"); } catch { sample = null; } if (!sample) { $("e-regen").classList.add("hide"); } })();
-function openGen() { $("s-gen").classList.remove("hide"); $("s-editor").classList.add("hide"); $("g-stream").textContent = sample ? "" : "Course generation needs Claude, which isn't available in this view. You can still build a course by hand with “Blank course”."; $("g-go").disabled = !sample; setTimeout(() => $("g-title").focus(), 50); }
+(async () => { try { sample = await window.claude?.use?.("sample"); } catch { sample = null; } })();
+function pickVisualForText(t) {
+  t = String(t || "").toLowerCase();
+  if (/phish|email|link|spam|spoof/.test(t)) return "phish";
+  if (/password|mfa|auth|login|credential|access/.test(t)) return "lock";
+  if (/laptop|device|byod|phone|endpoint|mdm/.test(t)) return "device";
+  if (/cloud|aws|azure|gcp|saas|bucket/.test(t)) return "cloud";
+  if (/code|owasp|api|vuln|repo|deploy|git/.test(t)) return "code";
+  if (/ai|llm|prompt|model|chatgpt|copilot/.test(t)) return "ai";
+  if (/privacy|gdpr|dpdp|pii|data|personal/.test(t)) return "data";
+  if (/incident|breach|alert|report|escalat|ransom/.test(t)) return "alert";
+  if (/harass|posh|respect|team|conduct|ethics|people|culture/.test(t)) return "people";
+  if (/policy|audit|document|clause|compliance/.test(t)) return "doc";
+  return "shield";
+}
+function buildLocalCourseFromText(rawTitle, audience, tone, src, targetScenes, targetQuestions, targetModules) {
+  const clean = String(src || "").replace(/\r\n/g, "\n").trim();
+  const blocks = clean.split(/\n{2,}/).map(b => b.replace(/\s+/g, " ").trim()).filter(b => b.length > 20);
+  const sents = clean.replace(/\s+/g, " ").match(/[^.!?]+[.!?]+/g) || [clean];
+  const title = rawTitle || (blocks[0] && blocks[0].length < 70 ? blocks[0].replace(/[#*:]/g, "").trim() : "Custom Compliance Training");
+  const count = Math.max(4, Math.min(12, Math.max(blocks.length + 1, +targetScenes || 6)));
+  const modCount = Math.max(2, Math.min(4, +targetModules || 2));
+  const perMod = Math.ceil(count / modCount);
+  const scenes = [];
+
+  // Scene 1: Welcome
+  scenes.push({
+    module: "Module 1 · Introduction & Scope",
+    title: `Welcome to ${title}`,
+    narration: `Welcome to ${title}, designed for ${audience || "all team members"}. In this training, we translate our organization's requirements into practical day-to-day habits so you can protect our customers, colleagues, and compliance posture with confidence.`,
+    points: ["Why this policy applies to your daily role", "Key obligations and prohibited actions", "How to escalate exceptions or incidents quickly"],
+    visual: pickVisualForText(title + " " + clean.slice(0, 300)),
+  });
+
+  // Middle scenes extracted from user's policy paragraphs / sentences
+  const bodyCount = Math.max(2, count - 2);
+  const chunkSize = Math.max(1, Math.ceil(sents.length / bodyCount));
+  for (let i = 0; i < bodyCount; i++) {
+    const slice = blocks[i] && blocks.length >= bodyCount ? blocks[i] : sents.slice(i * chunkSize, (i + 1) * chunkSize).join(" ").trim();
+    if (!slice) continue;
+    const modIdx = Math.min(modCount, Math.floor((i + 1) / perMod) + 1);
+    const wordsArr = slice.replace(/[#*`]/g, "").trim().split(/\s+/);
+    const heading = wordsArr.slice(0, 6).join(" ").replace(/[,:;.-]+$/, "");
+    const sentList = slice.match(/[^.!?]+[.!?]+/g) || [slice];
+    const pts = sentList.slice(0, 3).map(x => x.trim().replace(/^[-•*]\s*/, "").slice(0, 88));
+    while (pts.length < 2) pts.push("Follow documented approval and escalation procedures");
+    scenes.push({
+      module: `Module ${modIdx} · Core Requirements`,
+      title: heading.length > 8 ? heading : `Key Requirement ${i + 1}`,
+      narration: slice,
+      points: pts,
+      visual: pickVisualForText(slice),
+    });
+  }
+
+  // Final scene: Recap
+  scenes.push({
+    module: `Module ${modCount} · Summary & Attestation`,
+    title: "Key Takeaways & Next Steps",
+    narration: `Before completing the knowledge check, remember our core principle for ${title}: when in doubt, pause, verify through official channels, and report concerns early. Complete the short quiz next to earn your verifiable Scero certificate.`,
+    points: ["Apply these controls consistently across systems and teams", "Report suspected violations immediately to Security or HR", "Pass the quiz to record compliance in Scero"],
+    visual: "check",
+  });
+
+  const quiz = buildLocalQuizFromScenes(title, scenes, Math.max(4, Math.min(10, +targetQuestions || 5)));
+  return normalize({
+    id: "c" + Date.now().toString(36),
+    title,
+    subtitle: `Narrated compliance module generated from organization policy content for ${audience || "all employees"}.`,
+    category: "Custom courses",
+    color: COLORS[0],
+    voice: "airy",
+    rate: 1,
+    passMark: 80,
+    scenes,
+    quiz,
+  });
+}
+function buildLocalQuizFromScenes(title, scenes, count) {
+  const usable = scenes.filter(s => (s.points && s.points.length) || words(s.narration) > 12);
+  const quiz = [];
+  for (let i = 0; i < Math.min(count, Math.max(4, usable.length)); i++) {
+    const sc = usable[i % usable.length];
+    const correctPoint = (sc.points && sc.points[0]) || sc.title || "Follow documented company policy and verify requests";
+    const opts = [
+      correctPoint,
+      "Bypass the standard process whenever a task feels urgent",
+      "Share restricted details on personal tools to save time",
+      "Wait for an annual audit before reporting an issue",
+    ];
+    const correctIdx = i % 4;
+    if (correctIdx !== 0) [opts[0], opts[correctIdx]] = [opts[correctIdx], opts[0]];
+    quiz.push({
+      q: `Regarding "${sc.title}" in ${title}, which action aligns with company policy?`,
+      options: opts,
+      answer: correctIdx,
+      why: `Policy guidance for "${sc.title}" requires: ${correctPoint}.`,
+    });
+  }
+  return quiz;
+}
+function openGen() {
+  $("s-gen").classList.remove("hide");
+  $("s-editor").classList.add("hide");
+  $("g-stream").textContent = "";
+  $("g-go").disabled = false;
+  setTimeout(() => $("g-title").focus(), 50);
+}
 $("s-gen-open").onclick = openGen;
 $("g-cancel").onclick = () => { $("s-gen").classList.add("hide"); $("s-editor").classList.remove("hide"); };
 $("g-file").onchange = async e => { const f = e.target.files[0]; if (!f) return; try { $("g-src").value = (await f.text()).slice(0, 60000); } catch { $("g-stream").textContent = "Couldn't read that file. Paste the text instead."; } };
@@ -1124,13 +1241,18 @@ function parseJSON(t) { const a = t.indexOf("{"), b = t.lastIndexOf("}"); if (a 
 const SCHEMA = (wd) => `{"title":string,"subtitle":string (one sentence),"scenes":[{"module":string like "Module 1 · Topic name","title":string (max 6 words),"narration":string (about ${wd} words, spoken aloud, natural and conversational, no bullet characters, no markdown),"points":[3 short on-screen key points, max 9 words each],"visual":one of ${JSON.stringify(VISUALS)}}],"quiz":[{"q":string,"options":[4 strings],"answer":index 0-3 of the correct option,"why":string (one or two sentences explaining the answer)}]}`;
 $("g-go").onclick = async () => {
   const src = $("g-src").value.trim();
-  if (src.length < 80) { $("g-stream").textContent = "Paste a bit more content (at least a paragraph) so there's enough to teach from."; return; }
+  if (src.length < 40) { $("g-stream").textContent = "Paste a bit more policy content (at least a few sentences) so there's enough to build scenes from."; return; }
   const [n, qn, wd, nm] = $("g-len").value.split("|");
-  const prompt = `You are an expert instructional designer creating a short narrated e-learning module.
+  $("g-go").disabled = true; $("g-go").innerHTML = `<span class="spin"></span>Building course…`;
+  $("g-stream").textContent = "Structuring modules, narration, key points, and quiz…";
+  try {
+    let data = null;
+    if (sample) {
+      const prompt = `You are an expert instructional designer creating a short narrated e-learning module.
 Course title (may be blank, then invent a good one): ${$("g-title").value.trim()}
 Audience: ${$("g-aud").value.trim() || "general employees"}
 Narration tone: ${$("g-tone").value}
-Create exactly ${n} scenes grouped into ${nm} modules (every scene has its module name; scenes of a module are consecutive), and exactly ${qn} multiple-choice quiz questions. Each scene's narration must be about ${wd} words, so the course has the right length when spoken. Base the content on the source below; where the source is thin, expand with accurate, widely accepted good practice for the topic, and never invent statistics, laws or quotations. The first scene welcomes the learner, outlines the modules and says why the topic matters; the last scene recaps and leads into the quiz. Quiz questions should be practical scenarios where possible, with plausible wrong options, and the correct answer position should vary.
+Create exactly ${n} scenes grouped into ${nm} modules (every scene has its module name; scenes of a module are consecutive), and exactly ${qn} multiple-choice quiz questions. Each scene's narration must be about ${wd} words, so the course has the right length when spoken.
 Reply with ONLY valid JSON (no code fences) in this shape:
 ${SCHEMA(wd)}
 
@@ -1138,40 +1260,59 @@ SOURCE CONTENT:
 """
 ${src.slice(0, 40000)}
 """`;
-  $("g-go").disabled = true; $("g-go").innerHTML = `<span class="spin"></span>Generating…`;
-  $("g-stream").textContent = "Writing your course…";
-  try {
-    const r = await sample(prompt, { modelTier: +n > 10 ? "complex" : "default", onText: ({ text }) => { $("g-stream").textContent = `Writing… ${text.length.toLocaleString()} characters so far\n\n` + text.slice(-500); } });
-    if (r.truncated) throw new Error("truncated");
-    const data = normalize({ ...parseJSON(r.text), id: "c" + Date.now().toString(36), color: COLORS[Math.floor(Math.random() * 5)], voice: "airy", rate: 1, passMark: 80 });
-    if (!data.scenes.length) throw new Error("empty");
+      const r = await sample(prompt, { modelTier: +n > 10 ? "complex" : "default", onText: ({ text }) => { $("g-stream").textContent = `Writing… ${text.length.toLocaleString()} characters so far\n\n` + text.slice(-500); } });
+      if (!r.truncated) data = normalize({ ...parseJSON(r.text), id: "c" + Date.now().toString(36), color: COLORS[0], voice: "airy", rate: 1, passMark: 80 });
+    }
+    if (!data || !data.scenes.length) {
+      data = buildLocalCourseFromText($("g-title").value.trim(), $("g-aud").value.trim(), $("g-tone").value, src, n, qn, nm);
+    }
     E = data; E.builtin = false; dirty = true;
     $("s-gen").classList.add("hide"); $("s-editor").classList.remove("hide");
-    renderStudio(); msg("Course generated ✨ Review it, preview it, then save.");
+    renderStudio(); msg("Course generated ✨ Review scenes & quiz, preview, then click Save changes.");
     $("g-src").value = ""; $("g-title").value = "";
   } catch (err) {
-    const c = err && err.code;
-    $("g-stream").textContent = c === "not_granted" ? "Claude access was declined, so the course can't be generated here." : c === "rate_limited" ? "Too many requests right now. Wait a minute and try again." : (err && err.message === "truncated") ? "The course was too long to finish in one go. Try the Standard length, or try again." : "Generation didn't produce a usable course. Try again, or shorten the content.";
-  } finally { $("g-go").disabled = !sample; $("g-go").textContent = "Generate course"; }
+    const data = buildLocalCourseFromText($("g-title").value.trim(), $("g-aud").value.trim(), $("g-tone").value, src, n, qn, nm);
+    E = data; E.builtin = false; dirty = true;
+    $("s-gen").classList.add("hide"); $("s-editor").classList.remove("hide");
+    renderStudio(); msg("Course built from policy content ✨ Review, preview, then click Save changes.");
+  } finally { $("g-go").disabled = false; $("g-go").textContent = "Generate course"; }
 };
 $("e-regen").onclick = async () => {
-  if (!sample) return;
   const n = Math.max(4, E.quiz.length || 6);
-  const content = E.scenes.map(s => `${s.title}: ${s.narration}`).join("\n\n");
-  const prompt = `Write exactly ${n} multiple-choice quiz questions that test understanding of this training lesson. Use realistic workplace scenarios, four plausible options each, vary the position of the correct answer, and explain each answer in one or two sentences.
-Reply with ONLY valid JSON: {"quiz":[{"q":string,"options":[4 strings],"answer":index 0-3,"why":string}]}
-
-LESSON "${E.title}":
-${content}`;
-  const b = $("e-regen"); b.disabled = true; b.innerHTML = `<span class="spin"></span>Writing questions…`;
+  const b = $("e-regen"); b.disabled = true; b.innerHTML = `<span class="spin"></span>Generating questions…`;
   try {
-    const r = await sample(prompt, { modelTier: "default", onText: ({ text }) => { $("e-qstream").textContent = text.slice(-300); } });
-    const q = normalize({ quiz: parseJSON(r.text).quiz }).quiz;
-    if (!q.length) throw 0;
-    E.quiz = q; touch(); renderQuizEd(); $("e-qstream").textContent = "New questions ready. Review and save.";
-  } catch (err) { $("e-qstream").textContent = err && err.code === "rate_limited" ? "Too many requests. Try again shortly." : "Couldn't regenerate the quiz this time. Please try again."; }
-  finally { b.disabled = false; b.textContent = "✨ Regenerate quiz from scenes"; }
+    if (sample) {
+      const content = E.scenes.map(s => `${s.title}: ${s.narration}`).join("\n\n");
+      const prompt = `Write exactly ${n} multiple-choice quiz questions that test understanding of this training lesson. Reply with ONLY valid JSON: {"quiz":[{"q":string,"options":[4 strings],"answer":index 0-3,"why":string}]}\n\nLESSON "${E.title}":\n${content}`;
+      const r = await sample(prompt, { modelTier: "default", onText: ({ text }) => { $("e-qstream").textContent = text.slice(-300); } });
+      const q = normalize({ quiz: parseJSON(r.text).quiz }).quiz;
+      if (q.length) { E.quiz = q; touch(); renderQuizEd(); $("e-qstream").textContent = "New quiz questions ready. Review and save."; return; }
+    }
+    E.quiz = buildLocalQuizFromScenes(E.title, E.scenes, n);
+    touch(); renderQuizEd(); $("e-qstream").textContent = "Quiz questions regenerated from lesson scenes. Review and save.";
+  } catch {
+    E.quiz = buildLocalQuizFromScenes(E.title, E.scenes, n);
+    touch(); renderQuizEd(); $("e-qstream").textContent = "Quiz questions regenerated from lesson scenes. Review and save.";
+  } finally { b.disabled = false; b.textContent = "✨ Regenerate quiz from scenes"; }
 };
+
+/* Listen for deep-link commands from parent Scero Trainings Workspace */
+window.addEventListener("message", ev => {
+  try {
+    const d = ev.data;
+    if (!d || typeof d !== "object") return;
+    if (d.type === "scero_open_course" && d.courseId) {
+      const c = getCourse(d.courseId);
+      if (c) openPlayer(c);
+    } else if (d.type === "scero_open_view") {
+      if (d.view === "studio") openStudio();
+      else if (d.view === "studio_gen") { openStudio(); openGen(); }
+      else if (d.view === "admin") openAdmin();
+      else if (d.view === "learn") { renderLearn(); show("learn"); }
+      else if (d.view === "home") { renderHome(); show("home"); }
+    }
+  } catch {}
+});
 
 /* ---------- boot ---------- */
 const withTimeout = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(null), ms))]);

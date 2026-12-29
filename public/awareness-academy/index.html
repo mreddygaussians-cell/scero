@@ -527,8 +527,8 @@ header.hide{display:none}
 <main id="v-result" class="hide"><div class="wrap">
   <div class="score"><div class="ring" id="r-ring"></div><div><h2 id="r-h"></h2><div class="muted" id="r-sub"></div></div></div>
   <div id="r-cert-wrap">
-    <div class="namerow"><input id="r-name" placeholder="Your full name for the certificate" aria-label="Your full name"><button class="ghost" id="r-copy">Copy certificate text</button></div>
-    <div class="cert" id="r-cert"><small>Certificate of completion</small><div class="nm" id="r-nm">Your name</div><div class="muted">has successfully completed</div><div class="ct" id="r-ct"></div><div class="muted" id="r-date" style="margin-top:12px;font-size:14px"></div></div>
+    <div class="namerow"><input id="r-name" placeholder="Your full name for the certificate" aria-label="Your full name"><button class="pri" id="r-print">Download / Print PDF</button><button class="ghost" id="r-copy">Copy certificate text</button></div>
+    <div class="cert" id="r-cert"><small>Scero Compliance OS · Certificate of Completion</small><div class="nm" id="r-nm">Your name</div><div class="muted">has successfully completed</div><div class="ct" id="r-ct"></div><div class="muted" id="r-date" style="margin-top:12px;font-size:13px"></div></div>
   </div>
   <div class="qnext" style="justify-content:flex-start;margin-top:20px"><button class="pri" id="r-retry" style="background:var(--c)">Retake quiz</button><button class="ghost" id="r-lesson">Rewatch lesson</button><button class="ghost" id="r-home">All courses</button></div>
   <div class="review" id="r-review"></div>
@@ -577,8 +577,8 @@ header.hide{display:none}
   </aside>
   <section>
     <div class="gen hide" id="s-gen">
-      <h3>Generate a course from your content</h3>
-      <p class="hint">Paste a policy, handbook section, slide notes or any training material. Claude writes the narrated scenes in modules, on-screen key points and a quiz. A full 30-minute course takes a minute or two to write. You can edit everything afterwards.</p>
+      <h3>Generate a course from your policy or handbook</h3>
+      <p class="hint">Paste a company policy, handbook section, SOP, or slide notes (or upload a text/Markdown file). Scero Course Builder structures narrated modules, on-screen key points, and a compliance quiz automatically. You can edit every scene and question afterwards.</p>
       <div class="f2"><div><label for="g-title">Course title</label><input id="g-title" placeholder="e.g. Acceptable Use Policy"></div>
       <div><label for="g-aud">Audience</label><input id="g-aud" placeholder="e.g. All employees, non-technical"></div></div>
       <div class="f2"><div><label for="g-len">Course length</label><select id="g-len"><option value="6|6|80|2">Quick: about 8 minutes</option><option value="10|10|120|3">Standard: about 15 minutes</option><option value="20|15|175|5" selected>Full: about 30 minutes</option></select></div>
