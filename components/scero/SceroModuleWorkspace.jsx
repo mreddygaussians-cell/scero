@@ -20,14 +20,7 @@ import { API, SceroMark } from '@/components/scero/admin/AdminShell'
 
 export const MODULE_APPS = [
   { id: 'hr', label: 'HR Suite', icon: Users, grad: 'grad-pink', badge: 'HR & ORG', kind: 'suite', module: 'HR', tag: 'End-to-end HR Management: Hiring, 12-stop Onboarding Pipeline, People, Org Chart, Absences, Payroll & Compliance.', subapps: [] },
-  { id: 'train', label: 'Employee Trainings', icon: GraduationCap, grad: 'grad-amber', badge: 'LMS & AUDIT', kind: 'suite', module: 'TRAIN', tag: 'Mandatory awareness, role-based modules & policy attestation.',
-    subapps: [
-      { id: 'mandatory', label: 'Mandatory Awareness', icon: GraduationCap, type: 'trainingList', tk: 'mandatory' },
-      { id: 'role', label: 'Role-Based Modules', icon: Layers, type: 'trainingList', tk: 'role' },
-      { id: 'attest', label: 'Policy Attestation', icon: FileText, type: 'trainingList', tk: 'policy' },
-      { id: 'policydoc', label: 'Policy Docs', icon: BookMarked, type: 'policy', pmod: 'TRAIN' },
-      { id: 'matrix', label: 'Training Compliance Matrix', icon: ShieldCheck, type: 'trainingMatrix' },
-    ] },
+  { id: 'train', label: 'Employee Trainings', icon: GraduationCap, grad: 'grad-amber', badge: 'AWARENESS ACADEMY', kind: 'suite', module: 'TRAIN', tag: 'Awareness Academy: 23+ narrated security, privacy, AI, PoSH & ethics courses with animated presenters, interactive labs, quizzes, certificates & course studio.', subapps: [] },
   { id: 'iam', label: 'Access Management', icon: KeyRound, grad: 'grad-purple', badge: 'IAM & PIM', kind: 'suite', module: 'IAM', tag: 'Ticket-backed provisioning, UAR & FIDO2 privileged access.',
     subapps: [
       { id: 'request', label: 'Provisioning Requests', icon: KeyRound, type: 'accessRequests' },
@@ -584,6 +577,10 @@ export function SceroModulePage({ moduleId }) {
     }
     if (moduleId === 'snow' && typeof window !== 'undefined') {
       window.location.replace('/modules/snow/')
+      return
+    }
+    if (moduleId === 'train' && typeof window !== 'undefined') {
+      window.location.replace('/modules/train/')
       return
     }
     try {

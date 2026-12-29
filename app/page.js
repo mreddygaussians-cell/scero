@@ -142,7 +142,7 @@ const APPS = [
     ]
   },
   {
-    id: 'train', label: 'Employee Trainings', icon: GraduationCap, grad: 'grad-amber', badge: 'LMS & AUDIT', kind: 'suite', module: 'TRAIN', tag: 'Mandatory awareness, role-based modules & policy attestation.',
+    id: 'train', label: 'Employee Trainings', icon: GraduationCap, grad: 'grad-amber', badge: 'AWARENESS ACADEMY', kind: 'suite', module: 'TRAIN', tag: 'Awareness Academy: 23+ narrated security, privacy, AI, PoSH & ethics courses with animated presenters, interactive drills, quizzes, certificates & studio.',
     subapps: [
       { id: 'mandatory', label: 'Mandatory Awareness', icon: GraduationCap, type: 'trainingList', tk: 'mandatory' },
       { id: 'role', label: 'Role-Based Modules', icon: Layers, type: 'trainingList', tk: 'role' },

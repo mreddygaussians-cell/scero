@@ -1,0 +1,21 @@
+// Illustrated scenes for "spot the risk" activities. Clickable groups carry data-spot (a risk) or data-safe (a harmless item).
+window.PICS = {
+  desk: (() => {
+    const N = "#1f2a5a", L = "#c9cfe3", W = "#ffffff", Y = "#f4b860", R = "#f26b5b", G = "#2bb3a3", K = "#2b2233";
+    const hit = (id, inner, label) => `<g class="pspot" data-spot="${id}" tabindex="0" role="button" aria-label="${label}">${inner}</g>`;
+    const safe = (msg, inner, label) => `<g class="psafe" data-safe="${msg}" tabindex="0" role="button" aria-label="${label}">${inner}</g>`;
+    return `<svg viewBox="0 0 640 360" role="img" aria-label="An office desk with several items">
+      <rect width="640" height="360" rx="18" fill="#eef1fb"/><rect y="0" width="640" height="230" rx="18" fill="#e3e8f8"/>
+      <rect x="470" y="30" width="130" height="90" rx="8" fill="#cfe0f5" stroke="${L}" stroke-width="4"/><path d="M535 30 V120 M470 75 H600" stroke="${L}" stroke-width="4"/>
+      <rect x="0" y="230" width="640" height="130" fill="#b98a5e"/><rect x="0" y="230" width="640" height="14" fill="#a4774d"/>
+      ${hit("screen", `<rect x="190" y="60" width="230" height="150" rx="10" fill="${N}"/><rect x="200" y="70" width="210" height="130" rx="4" fill="${W}"/><rect x="200" y="70" width="210" height="20" fill="#e8ecf8"/><text x="210" y="84" font-family="Inter,sans-serif" font-size="10" font-weight="700" fill="${N}">Inbox · Payroll_2026.xlsx</text>${[0,1,2,3].map(i => `<rect x="210" y="${100 + i * 22}" width="${150 - i * 20}" height="8" rx="4" fill="${L}"/>`).join("")}<rect x="290" y="210" width="30" height="22" fill="${N}"/><rect x="262" y="228" width="86" height="8" rx="4" fill="${N}"/>`, "Unlocked computer screen")}
+      ${hit("sticky", `<rect x="398" y="62" width="58" height="52" fill="#ffe36e" transform="rotate(6 427 88)"/><text x="406" y="84" font-family="Inter,sans-serif" font-size="9" font-weight="700" fill="${K}" transform="rotate(6 427 88)">pw:</text><text x="404" y="98" font-family="Inter,sans-serif" font-size="9" fill="${K}" transform="rotate(6 427 88)">Summer26!</text>`, "Sticky note on the monitor")}
+      ${hit("badge", `<path d="M90 262 C110 240 140 240 150 262" stroke="${R}" stroke-width="4" fill="none"/><rect x="104" y="262" width="56" height="74" rx="8" fill="${W}" stroke="${N}" stroke-width="3"/><circle cx="132" cy="288" r="12" fill="${L}"/><rect x="114" y="308" width="36" height="6" rx="3" fill="${N}"/><rect x="118" y="318" width="28" height="5" rx="2.5" fill="${L}"/>`, "ID badge left on the desk")}
+      ${hit("usb", `<rect x="470" y="300" width="56" height="22" rx="5" fill="${N}" transform="rotate(-14 498 311)"/><rect x="522" y="300" width="16" height="14" rx="2" fill="${L}" transform="rotate(-14 498 311)"/><text x="470" y="296" font-family="Inter,sans-serif" font-size="11" font-weight="800" fill="${R}">?</text>`, "Unknown USB drive")}
+      ${hit("doc", `<rect x="330" y="270" width="110" height="74" rx="4" fill="${W}" stroke="${L}" stroke-width="2" transform="rotate(-4 385 307)"/><rect x="336" y="264" width="110" height="74" rx="4" fill="${W}" stroke="${L}" stroke-width="2" transform="rotate(3 391 301)"/><text x="350" y="292" font-family="Inter,sans-serif" font-size="11" font-weight="800" fill="${R}" transform="rotate(3 391 301)">CONFIDENTIAL</text>${[0,1,2].map(i => `<rect x="350" y="${302 + i * 10}" width="${80 - i * 14}" height="5" rx="2.5" fill="${L}" transform="rotate(3 391 301)"/>`).join("")}`, "Confidential papers left out")}
+      ${safe("That mug is fine. Just keep drinks away from your laptop!", `<rect x="560" y="276" width="44" height="50" rx="8" fill="${G}"/><path d="M604 288 h10 a10 10 0 0 1 0 20 h-10" stroke="${G}" stroke-width="6" fill="none"/><path d="M572 266 q4 -8 0 -14 M586 266 q4 -8 0 -14" stroke="#9aa3c0" stroke-width="3" fill="none" stroke-linecap="round"/>`, "Coffee mug")}
+      ${safe("The plant's perfectly safe. No risk there!", `<path d="M40 330 h40 l-6 30 h-28 z" fill="${Y}"/><path d="M60 330 C40 300 30 290 34 270 C50 282 58 300 60 330 C62 300 72 280 90 272 C92 296 80 310 60 330" fill="${G}"/>`, "Plant")}
+      <rect x="200" y="250" width="120" height="30" rx="6" fill="#d9deee"/>${Array.from({ length: 16 }, (_, i) => `<rect x="${206 + (i % 8) * 14}" y="${255 + Math.floor(i / 8) * 12}" width="10" height="8" rx="2" fill="#b8bfd8"/>`).join("")}
+    </svg>`;
+  })()
+};
