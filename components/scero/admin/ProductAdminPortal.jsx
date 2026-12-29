@@ -37,8 +37,9 @@ export function ProductAdminPortal({ auth, api, onLogout }) {
   const [newOrg, setNewOrg] = useState({
     name: '', slug: '', industry: 'SaaS & Technology', region: 'India (Mumbai)',
     plan: 'Custom', cycle: 'annual', seatLimit: 50, status: 'active', paymentStatus: 'Paid',
-    enabledModules: [...PLAN_TIERS.Enterprise.includedModules],
+    enabledModules: ['hr', 'train', 'snow', 'pol', 'hub'],
     superAdminName: '', superAdminEmail: '', superAdminPassword: '', billingEmail: '',
+    seedDemo: false,
   })
   const [busy, setBusy] = useState(false)
 
@@ -1005,13 +1006,13 @@ export function ProductAdminPortal({ auth, api, onLogout }) {
 
             <div>
               <div className="flex items-center justify-between mb-2">
-                <div className="text-xs font-bold uppercase tracking-wider text-[#86868b]">2. Purchased Modules ({newOrg.enabledModules.length}/19)</div>
+                <div className="text-xs font-bold uppercase tracking-wider text-[#86868b]">2. Purchased Modules ({newOrg.enabledModules.length}/{ALL_MODULE_IDS.length})</div>
                 <button
                   type="button"
-                  onClick={() => setNewOrg(s => ({ ...s, enabledModules: s.enabledModules.length === ALL_MODULE_IDS.length ? ['hr', 'train', 'pol', 'hub'] : [...ALL_MODULE_IDS] }))}
+                  onClick={() => setNewOrg(s => ({ ...s, enabledModules: s.enabledModules.length === ALL_MODULE_IDS.length ? ['hr', 'train', 'snow', 'pol', 'hub'] : [...ALL_MODULE_IDS] }))}
                   className="text-xs font-medium text-[#0064e0] hover:underline"
                 >
-                  {newOrg.enabledModules.length === ALL_MODULE_IDS.length ? 'Reset to Core' : 'Select All 19'}
+                  {newOrg.enabledModules.length === ALL_MODULE_IDS.length ? 'Reset to Core' : `Select All ${ALL_MODULE_IDS.length}`}
                 </button>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -1050,6 +1051,26 @@ export function ProductAdminPortal({ auth, api, onLogout }) {
                 <Field label="Temp Password">
                   <input className="field" value={newOrg.superAdminPassword} onChange={e => setNewOrg({ ...newOrg, superAdminPassword: e.target.value })} />
                 </Field>
+              </div>
+            </div>
+
+            <div>
+              <div className="text-xs font-bold uppercase tracking-wider text-[#86868b] mb-2">4. Workspace Initialization Mode</div>
+              <div className="grid sm:grid-cols-2 gap-2.5">
+                <label className={`p-3 rounded-xl border cursor-pointer text-xs transition ${!newOrg.seedDemo ? 'border-[#0064e0] bg-[#eef4ff]' : 'border-[#e5e5ea] bg-white hover:bg-[#f5f5f7]'}`}>
+                  <div className="flex items-center gap-2 font-semibold text-[#1d1d1f]">
+                    <input type="radio" name="seedMode" checked={!newOrg.seedDemo} onChange={() => setNewOrg({ ...newOrg, seedDemo: false })} className="accent-[#0064e0]" />
+                    Clean Production Tenant (Recommended)
+                  </div>
+                  <p className="text-[11px] text-[#6e6e73] mt-1 pl-5">Starts clean for real client onboarding: policies, SLA baselines &amp; Super Admin as EMP-001 — zero sample employees, tickets, or demo data.</p>
+                </label>
+                <label className={`p-3 rounded-xl border cursor-pointer text-xs transition ${newOrg.seedDemo ? 'border-[#0064e0] bg-[#eef4ff]' : 'border-[#e5e5ea] bg-white hover:bg-[#f5f5f7]'}`}>
+                  <div className="flex items-center gap-2 font-semibold text-[#1d1d1f]">
+                    <input type="radio" name="seedMode" checked={!!newOrg.seedDemo} onChange={() => setNewOrg({ ...newOrg, seedDemo: true })} className="accent-[#0064e0]" />
+                    Include Sample Demo Data
+                  </div>
+                  <p className="text-[11px] text-[#6e6e73] mt-1 pl-5">Pre-populates sample employees, tickets, payroll runs, and training records for sales demos or sandbox evaluation.</p>
+                </label>
               </div>
             </div>
           </div>

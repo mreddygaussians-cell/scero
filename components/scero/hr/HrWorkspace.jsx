@@ -319,6 +319,8 @@ export function HrWorkspace({ auth, api, onLogout }) {
               {activeModule === 'register' && (
                 <HrEmployeeRegisterView
                   data={data}
+                  api={api}
+                  reload={load}
                   onNewHire={openNewHire}
                   onNavigate={openModule}
                   isAuditor={isAuditor}

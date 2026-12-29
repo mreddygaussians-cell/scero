@@ -3,8 +3,8 @@
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import {
-  Users, Search, Download, Plus, CheckCircle2, AlertTriangle, Clock,
-  X, UserMinus, Award, BookMarked, ShieldCheck, ArrowRight, Bell,
+  Users, Search, Download, Upload, Plus, CheckCircle2, AlertTriangle, Clock,
+  X, UserMinus, Award, BookMarked, ShieldCheck, ArrowRight, Bell, Pencil,
   FileText, ExternalLink, Network, Camera, Check, Sparkles, Mail,
 } from 'lucide-react'
 import { Header, Metrics, Pill, Modal, Field, Empty } from '@/components/scero/ui'
@@ -23,12 +23,85 @@ import { HrOrgChartView } from './HrPeopleAndOrgView'
 /* ============================================================================
    MODULE 1 · EMPLOYEE REGISTER (Slide 4 — 1 Master Record Every Module Reads From)
    ============================================================================ */
-export function HrEmployeeRegisterView({ data, onNewHire, onNavigate, isAuditor }) {
+export function HrEmployeeRegisterView({ data, api, reload, onNewHire, onNavigate, isAuditor }) {
   const [search, setSearch] = useState('')
   const [dept, setDept] = useState('all')
   const [statusFilter, setStatusFilter] = useState('all')
   const [managerFilter, setManagerFilter] = useState('all')
   const [selRow, setSelRow] = useState(null)
+  const [showAddEmp, setShowAddEmp] = useState(false)
+  const [editEmp, setEditEmp] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [empForm, setEmpForm] = useState({
+    name: '', email: '', role: '', department: 'Engineering',
+    managerId: '', hireDate: new Date().toISOString().slice(0, 10),
+    location: 'India (Hybrid)', employmentType: 'Full-Time', baseSalary: '90000', bgvStatus: 'Verified',
+  })
+
+  const saveNewEmployee = async () => {
+    if (!empForm.name.trim() || !empForm.email.trim()) {
+      toast.error('Employee name and work email are required')
+      return
+    }
+    setBusy(true)
+    try {
+      await api('/hr/employees', { method: 'POST', body: JSON.stringify({ ...empForm, baseSalary: Number(empForm.baseSalary || 0) }) })
+      toast.success(`Added ${empForm.name} to Employee Register`, { description: 'Synced with Org Chart, Payroll, Trainings & ServiceDesk directory.' })
+      setShowAddEmp(false)
+      setEmpForm({ name: '', email: '', role: '', department: 'Engineering', managerId: '', hireDate: new Date().toISOString().slice(0, 10), location: 'India (Hybrid)', employmentType: 'Full-Time', baseSalary: '90000', bgvStatus: 'Verified' })
+      reload && (await reload())
+    } catch (e) { toast.error('Could not add employee', { description: e.message }) }
+    finally { setBusy(false) }
+  }
+
+  const saveEditEmployee = async () => {
+    if (!editEmp?.id) return
+    setBusy(true)
+    try {
+      await api(`/hr/employees/${editEmp.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          name: editEmp.name, email: editEmp.email, role: editEmp.role,
+          department: editEmp.department, managerId: editEmp.managerId || null,
+          location: editEmp.location, status: editEmp.status, bgvStatus: editEmp.bgvStatus,
+          baseSalary: Number(editEmp.baseSalary || 0),
+        }),
+      })
+      toast.success(`Updated ${editEmp.name}`)
+      setEditEmp(null)
+      setSelRow(null)
+      reload && (await reload())
+    } catch (e) { toast.error(e.message) }
+    finally { setBusy(false) }
+  }
+
+  const importCsvEmployees = async (ev) => {
+    const file = ev.target.files?.[0]
+    ev.target.value = ''
+    if (!file) return
+    try {
+      const text = await file.text()
+      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean)
+      if (lines.length < 2) { toast.error('CSV needs a header row and at least 1 employee row'); return }
+      const headers = lines[0].split(',').map(h => h.replace(/^"|"$/g, '').trim().toLowerCase())
+      const idxOf = (...keys) => headers.findIndex(h => keys.some(k => h.includes(k)))
+      const iName = idxOf('name'), iEmail = idxOf('email'), iRole = idxOf('title', 'role'), iDept = idxOf('dept', 'department'), iHire = idxOf('hire', 'start'), iSal = idxOf('salary', 'base')
+      if (iName < 0 || iEmail < 0) { toast.error('CSV must contain Name and Email columns'); return }
+      const parsed = lines.slice(1).map(line => {
+        const cols = line.split(',').map(c => c.replace(/^"|"$/g, '').trim())
+        return {
+          name: cols[iName], email: cols[iEmail],
+          role: iRole >= 0 ? cols[iRole] : 'Team Member',
+          department: iDept >= 0 ? cols[iDept] : 'General',
+          hireDate: iHire >= 0 && cols[iHire] ? cols[iHire] : new Date().toISOString().slice(0, 10),
+          baseSalary: iSal >= 0 && cols[iSal] ? Number(cols[iSal].replace(/[^0-9.]/g, '')) || 85000 : 85000,
+        }
+      }).filter(r => r.name && r.email)
+      const res = await api('/hr/employees/bulk', { method: 'POST', body: JSON.stringify({ employees: parsed }) })
+      toast.success(`Imported ${res.imported} employee(s) into Employee Register`)
+      reload && (await reload())
+    } catch (e) { toast.error('CSV import failed', { description: e.message }) }
+  }
 
   const rows = data.registerRows || []
   const depts = useMemo(() => Array.from(new Set(rows.map(r => r.department).filter(Boolean))).sort(), [rows])
@@ -71,6 +144,17 @@ export function HrEmployeeRegisterView({ data, onNewHire, onNavigate, isAuditor 
         right={
           <div className="flex items-center gap-2 flex-wrap">
             <button onClick={exportCsv} className="btn-outline !py-2 !px-3.5 !text-xs bg-white"><Download size={13} /> Export</button>
+            {!isAuditor && api && (
+              <>
+                <label className="btn-outline !py-2 !px-3.5 !text-xs bg-white cursor-pointer mb-0">
+                  <Upload size={13} /> Import CSV
+                  <input type="file" accept=".csv,text/csv" className="hidden" onChange={importCsvEmployees} />
+                </label>
+                <button onClick={() => setShowAddEmp(true)} className="btn-outline !py-2 !px-3.5 !text-xs bg-white !border-[#0064e0] !text-[#0064e0]">
+                  <Plus size={13} /> Add Existing Staff
+                </button>
+              </>
+            )}
             {!isAuditor && <button onClick={onNewHire} className="btn-blue !py-2 !px-4 !text-xs"><Plus size={14} /> New Hire Request</button>}
           </div>
         }
@@ -196,6 +280,23 @@ export function HrEmployeeRegisterView({ data, onNewHire, onNavigate, isAuditor 
               </div>
 
               <div className="flex flex-wrap gap-2 pt-2">
+                {!isAuditor && api && selRow.status !== 'Onboarding' && (
+                  <button
+                    onClick={() => {
+                      const raw = (data.employees || []).find(e => e.id === selRow.id)
+                      setEditEmp({
+                        id: selRow.id, name: selRow.name, email: selRow.email || '',
+                        role: selRow.role || '', department: selRow.department || 'Engineering',
+                        managerId: raw?.managerId || '', location: raw?.location || 'India (Hybrid)',
+                        status: selRow.status || 'Active', bgvStatus: raw?.bgvStatus || 'Verified',
+                        baseSalary: raw?.baseSalary ?? 90000,
+                      })
+                    }}
+                    className="btn-outline !py-2 !px-3.5 !text-xs"
+                  >
+                    <Pencil size={13} /> Edit Profile
+                  </button>
+                )}
                 {selRow.status === 'Onboarding' && (
                   <button onClick={() => { setSelRow(null); onNavigate('onboarding') }} className="btn-blue !py-2 !px-3.5 !text-xs">Open Onboarding Tunnel →</button>
                 )}
@@ -207,6 +308,84 @@ export function HrEmployeeRegisterView({ data, onNewHire, onNavigate, isAuditor 
             </div>
           </aside>
         </>
+      )}
+
+      {/* Modal: Add Existing Employee (Day-1 Client Onboarding) */}
+      {showAddEmp && (
+        <Modal
+          title="Add Existing Employee to Register"
+          onClose={() => setShowAddEmp(false)}
+          footer={
+            <>
+              <button onClick={() => setShowAddEmp(false)} className="btn-outline !py-2 !text-xs">Cancel</button>
+              <button disabled={busy} onClick={saveNewEmployee} className="btn-blue !py-2 !px-4 !text-xs">
+                <Plus size={13} /> {busy ? 'Saving…' : 'Add to Register'}
+              </button>
+            </>
+          }
+        >
+          <div className="grid sm:grid-cols-2 gap-3">
+            <Field label="Full Name*"><input className="field" placeholder="e.g. Rohan Verma" value={empForm.name} onChange={e => setEmpForm({ ...empForm, name: e.target.value })} /></Field>
+            <Field label="Work Email*"><input className="field" type="email" placeholder="rohan@company.com" value={empForm.email} onChange={e => setEmpForm({ ...empForm, email: e.target.value })} /></Field>
+            <Field label="Job Title"><input className="field" placeholder="e.g. Senior Backend Engineer" value={empForm.role} onChange={e => setEmpForm({ ...empForm, role: e.target.value })} /></Field>
+            <Field label="Department">
+              <select className="field" value={empForm.department} onChange={e => setEmpForm({ ...empForm, department: e.target.value })}>
+                {HR_DEPARTMENTS.map(d => <option key={d} value={d}>{d}</option>)}
+              </select>
+            </Field>
+            <Field label="Reporting Manager">
+              <select className="field" value={empForm.managerId} onChange={e => setEmpForm({ ...empForm, managerId: e.target.value })}>
+                <option value="">None / Top Level</option>
+                {(data.employees || []).map(e => <option key={e.id} value={e.id}>{e.name} ({e.id})</option>)}
+              </select>
+            </Field>
+            <Field label="Hire Date"><input type="date" className="field" value={empForm.hireDate} onChange={e => setEmpForm({ ...empForm, hireDate: e.target.value })} /></Field>
+            <Field label="Location"><input className="field" value={empForm.location} onChange={e => setEmpForm({ ...empForm, location: e.target.value })} /></Field>
+            <Field label="Annual Base Salary"><input type="number" className="field" value={empForm.baseSalary} onChange={e => setEmpForm({ ...empForm, baseSalary: e.target.value })} /></Field>
+          </div>
+        </Modal>
+      )}
+
+      {/* Modal: Edit Employee Profile */}
+      {editEmp && (
+        <Modal
+          title={`Edit Profile · ${editEmp.id}`}
+          onClose={() => setEditEmp(null)}
+          footer={
+            <>
+              <button onClick={() => setEditEmp(null)} className="btn-outline !py-2 !text-xs">Cancel</button>
+              <button disabled={busy} onClick={saveEditEmployee} className="btn-blue !py-2 !px-4 !text-xs">{busy ? 'Saving…' : 'Save Changes'}</button>
+            </>
+          }
+        >
+          <div className="grid sm:grid-cols-2 gap-3">
+            <Field label="Full Name"><input className="field" value={editEmp.name} onChange={e => setEditEmp({ ...editEmp, name: e.target.value })} /></Field>
+            <Field label="Work Email"><input className="field" value={editEmp.email} onChange={e => setEditEmp({ ...editEmp, email: e.target.value })} /></Field>
+            <Field label="Job Title"><input className="field" value={editEmp.role} onChange={e => setEditEmp({ ...editEmp, role: e.target.value })} /></Field>
+            <Field label="Department">
+              <select className="field" value={editEmp.department} onChange={e => setEditEmp({ ...editEmp, department: e.target.value })}>
+                {HR_DEPARTMENTS.map(d => <option key={d} value={d}>{d}</option>)}
+              </select>
+            </Field>
+            <Field label="Reporting Manager">
+              <select className="field" value={editEmp.managerId} onChange={e => setEditEmp({ ...editEmp, managerId: e.target.value })}>
+                <option value="">None / Top Level</option>
+                {(data.employees || []).filter(e => e.id !== editEmp.id).map(e => <option key={e.id} value={e.id}>{e.name} ({e.id})</option>)}
+              </select>
+            </Field>
+            <Field label="Status">
+              <select className="field" value={editEmp.status} onChange={e => setEditEmp({ ...editEmp, status: e.target.value })}>
+                <option>Active</option><option>Offboarding</option><option>Inactive</option>
+              </select>
+            </Field>
+            <Field label="BGV Status">
+              <select className="field" value={editEmp.bgvStatus} onChange={e => setEditEmp({ ...editEmp, bgvStatus: e.target.value })}>
+                <option>Verified</option><option>Pending</option><option>In Progress</option>
+              </select>
+            </Field>
+            <Field label="Annual Base Salary"><input type="number" className="field" value={editEmp.baseSalary} onChange={e => setEditEmp({ ...editEmp, baseSalary: e.target.value })} /></Field>
+          </div>
+        </Modal>
       )}
     </div>
   )

@@ -6,7 +6,7 @@ import {
   X, Clock, AlertTriangle, CheckCircle2, Sparkles, Send, Lock, MessageSquare,
   Paperclip, Upload, Download, Plus, ShieldAlert, Radio, Star, UserCheck,
   Bell, ArrowUpRight, BookOpen, CheckSquare, Square, Link2, Layers,
-  Maximize2, Minimize2,
+  Maximize2, Minimize2, Pencil, RotateCcw, Trash2,
 } from 'lucide-react'
 import { Modal, Field, Pill } from '@/components/scero/ui'
 import {
@@ -345,7 +345,27 @@ export function TicketDetailDrawer({ ticket, data, auth, api, reload, onClose, o
   const [csatHover, setCsatHover] = useState(0)
   const [csatFeedback, setCsatFeedback] = useState('')
   const [maximized, setMaximized] = useState(false)
+  const [editingHeader, setEditingHeader] = useState(false)
+  const [editTitle, setEditTitle] = useState(ticket.title || '')
+  const [editDesc, setEditDesc] = useState(ticket.description || '')
+  const [confirmDelete, setConfirmDelete] = useState(false)
   const [busy, setBusy] = useState(false)
+
+  const deleteTicket = async () => {
+    setBusy(true)
+    try {
+      await api(`/itsm/tickets/${ticket.id}`, { method: 'DELETE' })
+      toast.success(`Deleted ticket ${ticket.id}`)
+      await reload()
+      onClose()
+    } catch (e) { toast.error(e.message) } finally { setBusy(false) }
+  }
+
+  const saveHeaderEdits = async () => {
+    if (!editTitle.trim()) { toast.error('Title cannot be empty'); return }
+    await updateField({ title: editTitle.trim(), description: editDesc }, 'Ticket details updated')
+    setEditingHeader(false)
+  }
 
   useEffect(() => {
     const onKey = (e) => {
@@ -514,12 +534,26 @@ export function TicketDetailDrawer({ ticket, data, auth, api, reload, onClose, o
           <div className="flex items-center gap-2">
             {!isAuditor && (
               <>
+                {(ticket.status === 'Resolved' || ticket.status === 'Closed') && (
+                  <button onClick={() => updateField({ status: 'In Progress' }, `Reopened ${ticket.id}`)} disabled={busy} className="btn-outline !py-1.5 !px-3 !text-xs bg-white !border-[#0064e0] !text-[#0064e0]">
+                    <RotateCcw size={12} /> Reopen
+                  </button>
+                )}
                 <button onClick={toggleWatch} className={`btn-outline !py-1.5 !px-3 !text-xs bg-white ${isWatching ? '!border-[#0064e0] !text-[#0064e0] !bg-[#eef4ff]' : ''}`}>
                   <Bell size={12} /> {isWatching ? 'Watching' : 'Watch'} ({(ticket.watchers || []).length})
                 </button>
                 <button onClick={escalateTicket} disabled={busy} className="px-3 py-1.5 rounded-full text-xs font-semibold bg-[#fdeceb] text-[#c0392b] hover:opacity-90 inline-flex items-center gap-1">
                   <ArrowUpRight size={12} /> Escalate
                 </button>
+                {!confirmDelete ? (
+                  <button onClick={() => setConfirmDelete(true)} title="Delete ticket" className="w-8 h-8 rounded-full bg-white border border-[#e5e5ea] hover:bg-[#fdeceb] text-[#86868b] hover:text-[#c0392b] flex items-center justify-center transition">
+                    <Trash2 size={13} />
+                  </button>
+                ) : (
+                  <button onClick={deleteTicket} disabled={busy} className="px-3 py-1.5 rounded-full text-xs font-semibold bg-[#c0392b] text-white hover:opacity-90">
+                    Confirm Delete
+                  </button>
+                )}
               </>
             )}
             <button
@@ -545,17 +579,40 @@ export function TicketDetailDrawer({ ticket, data, auth, api, reload, onClose, o
           {/* LEFT 8 COLS: Full Ticket Overview, SLA, Approvals, War Room, Checklist, Attachments & Activity */}
           <div className="lg:col-span-8 lg:overflow-y-auto scero-scroll p-6 space-y-5 bg-white">
             <div className="pb-4 border-b border-[#f0f0f2]">
-              <h2 className="text-[1.3rem] font-bold text-[#1d1d1f] tracking-tight leading-snug">{ticket.title}</h2>
-              <div className="mt-2 flex items-center gap-3 flex-wrap text-xs text-[#6e6e73]">
-                <span>Raised by <strong className="text-[#1d1d1f]">{ticket.requesterName}</strong> ({ticket.requesterDept})</span>
-                <span className="text-[#d2d2d7]">•</span>
-                <span>Assigned to <strong className="text-[#0064e0]">{ticket.assigneeName || 'Unassigned'}</strong></span>
-                <span className="text-[#d2d2d7]">•</span>
-                <span>Created {new Date(ticket.createdAt).toLocaleString()}</span>
-              </div>
-              <div className="mt-3.5 text-sm text-[#1d1d1f] leading-relaxed whitespace-pre-wrap bg-[#f7f8fa] border border-[#e5e5ea] rounded-xl p-4">
-                {ticket.description || 'No description provided.'}
-              </div>
+              {!editingHeader ? (
+                <>
+                  <div className="flex items-start justify-between gap-3">
+                    <h2 className="text-[1.3rem] font-bold text-[#1d1d1f] tracking-tight leading-snug">{ticket.title}</h2>
+                    {!isAuditor && (
+                      <button
+                        onClick={() => { setEditTitle(ticket.title || ''); setEditDesc(ticket.description || ''); setEditingHeader(true) }}
+                        className="btn-outline !py-1 !px-2.5 !text-[11px] shrink-0"
+                      >
+                        <Pencil size={11} /> Edit
+                      </button>
+                    )}
+                  </div>
+                  <div className="mt-2 flex items-center gap-3 flex-wrap text-xs text-[#6e6e73]">
+                    <span>Raised by <strong className="text-[#1d1d1f]">{ticket.requesterName}</strong> ({ticket.requesterDept})</span>
+                    <span className="text-[#d2d2d7]">•</span>
+                    <span>Assigned to <strong className="text-[#0064e0]">{ticket.assigneeName || 'Unassigned'}</strong></span>
+                    <span className="text-[#d2d2d7]">•</span>
+                    <span>Created {new Date(ticket.createdAt).toLocaleString()}</span>
+                  </div>
+                  <div className="mt-3.5 text-sm text-[#1d1d1f] leading-relaxed whitespace-pre-wrap bg-[#f7f8fa] border border-[#e5e5ea] rounded-xl p-4">
+                    {ticket.description || 'No description provided.'}
+                  </div>
+                </>
+              ) : (
+                <div className="space-y-2.5">
+                  <input className="field font-semibold" value={editTitle} onChange={e => setEditTitle(e.target.value)} placeholder="Ticket summary" />
+                  <textarea className="field !h-28 resize-none text-sm" value={editDesc} onChange={e => setEditDesc(e.target.value)} placeholder="Detailed description…" />
+                  <div className="flex justify-end gap-2">
+                    <button onClick={() => setEditingHeader(false)} className="btn-outline !py-1.5 !px-3 !text-xs">Cancel</button>
+                    <button disabled={busy} onClick={saveHeaderEdits} className="btn-blue !py-1.5 !px-3.5 !text-xs">Save Details</button>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* LIVE SLA COUNTDOWN BAR */}

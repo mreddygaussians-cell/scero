@@ -1378,60 +1378,77 @@ function createSceroBridge() {
     { id: "posh", due: addDays(60) },
   ];
 
+  const rawRole = String(sceroAuth.user.role || "").toLowerCase();
+  const isPlatformAdmin = ["superadmin", "platform_admin"].includes(rawRole);
+  const isAdmin = ["superadmin", "platform_admin", "admin", "org_superadmin", "manager"].includes(rawRole);
+
+  const curUid = sceroAuth.user.id || sceroAuth.user.email;
+  const curOrgId = (sceroAuth.org && sceroAuth.org.id) || sceroAuth.user.org_id || "ORG-SCERO";
+  const curOrgName = (sceroAuth.org && sceroAuth.org.name) || "Scero Organization";
+
   const loadState = () => {
     const cur = LS.get(DB_KEY, null);
-    if (cur && cur.orgs && Object.keys(cur.orgs).length) return cur;
-    const state = { courses: LS.get("aa.courses", {}), orgs: {}, members: {}, progress: {}, requests: {} };
+    const state = (cur && typeof cur === "object") ? { courses: cur.courses || LS.get("aa.courses", {}), orgs: cur.orgs || {}, members: cur.members || {}, progress: cur.progress || {}, requests: cur.requests || {} } : { courses: LS.get("aa.courses", {}), orgs: {}, members: {}, progress: {}, requests: {} };
     const sceroOrgs = (sceroStore && Array.isArray(sceroStore.organizations) && sceroStore.organizations.length)
       ? sceroStore.organizations
-      : (sceroAuth.org ? [sceroAuth.org] : [{ id: "ORG-SCERO", name: "Scero Organization" }]);
+      : (sceroAuth.org ? [sceroAuth.org] : [{ id: curOrgId, name: curOrgName }]);
     sceroOrgs.forEach(o => {
-      state.orgs[o.id] = { id: o.id, name: o.name || o.id, courses: clone(DEFAULT_ASSIGNED), created: Date.now() };
+      if (!state.orgs[o.id]) {
+        state.orgs[o.id] = { id: o.id, name: o.name || o.id, courses: clone(DEFAULT_ASSIGNED), created: Date.now() };
+      } else if (o.name) {
+        state.orgs[o.id].name = o.name;
+      }
     });
     const sceroUsers = (sceroStore && Array.isArray(sceroStore.users) && sceroStore.users.length)
       ? sceroStore.users
       : [sceroAuth.user];
     sceroUsers.forEach(u => {
       const uidKey = u.id || u.email;
-      const oid = u.org_id || sceroOrgs[0].id;
-      const org = state.orgs[oid] || sceroOrgs[0];
-      if (!state.orgs[oid] && org) state.orgs[oid] = { id: oid, name: org.name || oid, courses: clone(DEFAULT_ASSIGNED), created: Date.now() };
+      const oid = u.org_id || curOrgId;
       const targetOrg = state.orgs[oid];
-      if (uidKey && targetOrg) {
+      if (uidKey && targetOrg && !state.members[uidKey]) {
         state.members[uidKey] = {
           uid: uidKey, org: targetOrg.id, orgName: targetOrg.name,
           courses: clone(targetOrg.courses), role: u.role || "user", added: Date.now()
         };
       }
     });
+    if (!state.orgs[curOrgId]) {
+      state.orgs[curOrgId] = { id: curOrgId, name: curOrgName, courses: clone(DEFAULT_ASSIGNED), created: Date.now() };
+    }
+    if (!state.members[curUid]) {
+      const o = state.orgs[curOrgId];
+      state.members[curUid] = { uid: curUid, org: o.id, orgName: o.name, courses: clone(o.courses || []), role: sceroAuth.user.role || "user", added: Date.now() };
+    }
     LS.set(DB_KEY, state);
     return state;
   };
 
   let state = loadState();
-  // Ensure the currently logged-in Scero user & org are always registered in state
-  const curUid = sceroAuth.user.id || sceroAuth.user.email;
-  const curOrgId = (sceroAuth.org && sceroAuth.org.id) || sceroAuth.user.org_id || Object.keys(state.orgs)[0] || "ORG-SCERO";
-  const curOrgName = (sceroAuth.org && sceroAuth.org.name) || "Scero Organization";
-  if (!state.orgs[curOrgId]) {
-    state.orgs[curOrgId] = { id: curOrgId, name: curOrgName, courses: clone(DEFAULT_ASSIGNED), created: Date.now() };
-  }
-  if (!state.members[curUid]) {
-    const o = state.orgs[curOrgId];
-    state.members[curUid] = { uid: curUid, org: o.id, orgName: o.name, courses: clone(o.courses || []), role: sceroAuth.user.role || "user", added: Date.now() };
-  }
-  LS.set(DB_KEY, state);
+
+  const visibleColEntries = (col) => {
+    const bag = state[col] || {};
+    if (isPlatformAdmin || col === "courses") return Object.entries(bag);
+    if (col === "orgs") return Object.entries(bag).filter(([k]) => k === curOrgId);
+    if (col === "members") return Object.entries(bag).filter(([, v]) => v && v.org === curOrgId);
+    if (col === "progress") {
+      const orgMemberIds = new Set(Object.values(state.members || {}).filter(m => m && m.org === curOrgId).map(m => m.uid));
+      orgMemberIds.add(curUid);
+      return Object.entries(bag).filter(([k]) => orgMemberIds.has(k));
+    }
+    return Object.entries(bag);
+  };
 
   const colListeners = {};
   const docListeners = {};
   const emit = (col, id) => {
-    const bag = state[col] || {};
+    const entries = visibleColEntries(col);
     (colListeners[col] || []).forEach(fn => {
-      try { fn({ docs: Object.entries(bag).map(([k, v]) => ({ id: k, data: () => clone(v) })) }); } catch {}
+      try { fn({ docs: entries.map(([k, v]) => ({ id: k, data: () => clone(v) })) }); } catch {}
     });
     if (id != null) {
       const p = col + "/" + id;
-      const val = bag[id];
+      const val = (state[col] || {})[id];
       (docListeners[p] || []).forEach(fn => {
         try { fn({ exists: val != null, id, data: () => val != null ? clone(val) : undefined }); } catch {}
       });
@@ -1482,13 +1499,20 @@ function createSceroBridge() {
   const allDirectoryUsers = () => {
     const map = {};
     const list = (sceroStore && Array.isArray(sceroStore.users)) ? sceroStore.users : [];
-    list.forEach(u => { const id = u.id || u.email; if (id) map[id] = { id, name: u.name || u.email, email: u.email || "" }; });
+    list.filter(u => isPlatformAdmin || u.org_id === curOrgId).forEach(u => {
+      const id = u.id || u.email;
+      if (id) map[id] = { id, name: u.name || u.email, email: u.email || "" };
+    });
+    const emps = (sceroStore && Array.isArray(sceroStore.employees)) ? sceroStore.employees : [];
+    emps.filter(e => isPlatformAdmin || e.org_id === curOrgId).forEach(e => {
+      const id = e.id || e.email;
+      if (id && !Object.values(map).some(x => x.email.toLowerCase() === String(e.email || "").toLowerCase())) {
+        map[id] = { id, name: e.name || e.email, email: e.email || "" };
+      }
+    });
     map[curUid] = { id: curUid, name: sceroAuth.user.name || sceroAuth.user.email, email: sceroAuth.user.email || "" };
     return map;
   };
-
-  const rawRole = String(sceroAuth.user.role || "").toLowerCase();
-  const isAdmin = ["superadmin", "platform_admin", "admin", "org_superadmin", "manager"].includes(rawRole);
 
   const localUser = {
     async id() { return curUid; },
