@@ -3,7 +3,29 @@
    real emails over TLS/STARTTLS SMTP for HR Document Collection, BGV Dispatch & VRM. */
 
 import http from 'http'
+import fs from 'fs'
+import path from 'path'
+import { fileURLToPath } from 'url'
 import { sendSmtpEmail } from '../lib/scero/smtpMailer.js'
+
+// Auto-load .env.local and .env (zero dependencies, keeps SMTP credentials private server-side)
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+const rootDir = path.resolve(__dirname, '..')
+for (const envFile of ['.env.local', '.env']) {
+  const fullPath = path.join(rootDir, envFile)
+  if (fs.existsSync(fullPath)) {
+    const lines = fs.readFileSync(fullPath, 'utf8').split(/\r?\n/)
+    for (const raw of lines) {
+      const line = raw.trim()
+      if (!line || line.startsWith('#')) continue
+      const eq = line.indexOf('=')
+      if (eq < 1) continue
+      const k = line.slice(0, eq).trim()
+      const v = line.slice(eq + 1).trim().replace(/^['"]|['"]$/g, '')
+      if (process.env[k] === undefined) process.env[k] = v
+    }
+  }
+}
 
 const PORT = Number(process.env.SMTP_RELAY_PORT || 3001)
 
@@ -56,7 +78,7 @@ const server = http.createServer(async (req, res) => {
         secure: secureVal,
         user: cfg.user || b.smtpUser || b.user || process.env.SMTP_USER,
         pass: cfg.pass || b.smtpPass || b.pass || process.env.SMTP_PASS,
-        from: cfg.from || b.from || process.env.SMTP_FROM || 'Scero Support <support@scero.com>',
+        from: cfg.from || b.from || process.env.SMTP_FROM || 'Scero Support <support@scero.in>',
         verifyOnly: true,
       })
       return sendJson(res, 200, result)
@@ -77,7 +99,7 @@ const server = http.createServer(async (req, res) => {
         secure: secureVal,
         user: cfg.user || b.smtpUser || b.user || process.env.SMTP_USER,
         pass: cfg.pass || b.smtpPass || b.pass || process.env.SMTP_PASS,
-        from: b.from || cfg.from || process.env.SMTP_FROM || 'Scero Support <support@scero.com>',
+        from: b.from || cfg.from || process.env.SMTP_FROM || 'Scero Support <support@scero.in>',
         to: b.to,
         cc: b.cc || '',
         subject: b.subject || 'Scero Onboarding Notification',
