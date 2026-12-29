@@ -3,25 +3,30 @@
 import { useCallback, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import {
-  Users, GitBranch, UserMinus, Award, Network, BookMarked, ShieldCheck,
-  DollarSign, X, Power, LayoutGrid, Eye, Maximize2, Minimize2,
+  LayoutDashboard, Briefcase, GitBranch, UserMinus, Users, Network, Calendar,
+  Award, DollarSign, Scale, BookMarked, ShieldCheck, X, Power, LayoutGrid,
+  Eye, Maximize2, Minimize2,
 } from 'lucide-react'
 import { SceroMark } from '@/components/scero/admin/AdminShell'
 import { Copilot } from '@/components/scero/Copilot'
 import { getRoleMeta, normalizeRole } from '@/lib/scero/modules'
+import { HrDashboardView } from './HrDashboardView'
+import { HrHiringView } from './HrHiringView'
 import { HrOnboardingView } from './HrOnboardingView'
+import { HrOrgChartView } from './HrPeopleAndOrgView'
+import { HrAbsencesView } from './HrAbsencesView'
 import { HrPayrollView } from './HrPayrollView'
+import { HrGovernanceView } from './HrGovernanceView'
 import {
   HrEmployeeRegisterView,
   HrOffboardingTunnelView,
   HrPerformanceReviewsView,
-  HrOrgChartTunnelView,
   HrPolicyTunnelView,
   HrComplianceDashboardView,
 } from './HrPdfModulesView'
 
 export function HrWorkspace({ auth, api, onLogout }) {
-  const [activeModule, setActiveModule] = useState(null) // null = 8-tile Launchpad | moduleId = floating popup open
+  const [activeModule, setActiveModule] = useState(null) // null = HR tile hub | moduleId = floating popup open
   const [maximized, setMaximized] = useState(false)
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -37,7 +42,7 @@ export function HrWorkspace({ auth, api, onLogout }) {
       const res = await api('/hr/overview')
       setData(res)
     } catch (e) {
-      toast.error('Failed to load Scero HR', { description: e.message })
+      toast.error('Failed to load Scero HR & ATS', { description: e.message })
     } finally {
       setLoading(false)
     }
@@ -57,86 +62,43 @@ export function HrWorkspace({ auth, api, onLogout }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [activeModule])
 
-  const m = data?.metrics
-  const greenControls = (data?.controlBreakdown || []).filter(c => c.status === 'Complete').length
+  const decideLeave = async (id, decision) => {
+    try {
+      await api(`/hr/leaves/${id}/decide`, { method: 'POST', body: JSON.stringify({ decision }) })
+      toast.success(decision === 'approve' ? 'Leave approved' : 'Leave rejected')
+      await load()
+    } catch (e) { toast.error(e.message) }
+  }
 
-  /* Exact 8 Modules from Scero HR Product Overview (Slide 3) — Build order: Core HR first, Payroll last */
+  const approveRoleChange = async (id) => {
+    try {
+      await api(`/hr/role-changes/${id}/approve`, { method: 'POST' })
+      toast.success('Role change approved')
+      await load()
+    } catch (e) { toast.error(e.message) }
+  }
+
+  const m = data?.metrics
+
+  /* Full Real-Time HR & ATS Suite — Operational HR modules + Dedicated Separate HR Policy & HR Compliance modules */
   const internalModules = [
-    {
-      id: 'register',
-      num: '1',
-      short: 'Register',
-      label: 'Employee Register',
-      badge: 'MASTER RECORD',
-      grad: 'grad-blue',
-      icon: Users,
-    },
-    {
-      id: 'onboarding',
-      num: '2',
-      short: 'Onboarding',
-      label: 'Onboarding',
-      badge: 'NEW HIRE · 7 STEPS',
-      grad: 'grad-brand',
-      icon: GitBranch,
-    },
-    {
-      id: 'offboarding',
-      num: '3',
-      short: 'Offboarding',
-      label: 'Offboarding',
-      badge: 'EXIT · 7 STEPS',
-      grad: 'grad-crimson',
-      icon: UserMinus,
-    },
-    {
-      id: 'reviews',
-      num: '4',
-      short: 'Reviews',
-      label: 'Performance Reviews',
-      badge: 'ANNUAL · HR-07',
-      grad: 'grad-indigo',
-      icon: Award,
-    },
-    {
-      id: 'orgchart',
-      num: '5',
-      short: 'Org Chart',
-      label: 'Organization Chart',
-      badge: 'REPORTING · HR-02',
-      grad: 'grad-purple',
-      icon: Network,
-    },
-    {
-      id: 'policies',
-      num: '6',
-      short: 'HR Policy',
-      label: 'HR Policy',
-      badge: 'HR-04 & HR-05',
-      grad: 'grad-teal',
-      icon: BookMarked,
-    },
-    {
-      id: 'compliance',
-      num: '7',
-      short: 'Compliance',
-      label: 'HR Compliance Dashboard',
-      badge: 'HR-01 TO HR-08',
-      grad: 'grad-cyan',
-      icon: ShieldCheck,
-    },
-    {
-      id: 'payroll',
-      num: '8',
-      short: 'Payroll',
-      label: 'Payroll',
-      badge: 'LAST PRIORITY',
-      grad: 'grad-amber',
-      icon: DollarSign,
-    },
+    { id: 'dashboard', short: 'Dashboard', label: 'HR Dashboard', badge: 'OVERVIEW', grad: 'grad-brand', icon: LayoutDashboard },
+    { id: 'hiring', short: 'Recruitment', label: 'Recruitment & ATS', badge: 'HIRING · JD & CV', grad: 'grad-indigo', icon: Briefcase },
+    { id: 'onboarding', short: 'Onboarding', label: 'Onboarding Pipeline', badge: '12-STOP S-FLOW', grad: 'grad-pink', icon: GitBranch },
+    { id: 'offboarding', short: 'Offboarding', label: 'Offboarding Pipeline', badge: '7-STOP S-FLOW', grad: 'grad-crimson', icon: UserMinus },
+    { id: 'register', short: 'People', label: 'Employee Register', badge: 'STAFF DIRECTORY', grad: 'grad-blue', icon: Users },
+    { id: 'orgchart', short: 'Org Chart', label: 'Org Hierarchy', badge: 'REPORTING TREE', grad: 'grad-purple', icon: Network },
+    { id: 'absences', short: 'Absences', label: 'Absences & Leave', badge: 'LEAVE CALENDAR', grad: 'grad-emerald', icon: Calendar },
+    { id: 'reviews', short: 'Reviews', label: 'Performance Reviews', badge: 'APPRAISALS', grad: 'grad-sky', icon: Award },
+    { id: 'payroll', short: 'Payroll', label: 'Payroll', badge: 'COMPENSATION', grad: 'grad-amber', icon: DollarSign },
+    { id: 'governance', short: 'Governance', label: 'HR Governance', badge: 'ROLE & CONDUCT', grad: 'grad-orange', icon: Scale },
+    { id: 'policies', short: 'HR Policy', label: 'HR Policies', badge: 'SEPARATE POLICY', grad: 'grad-teal', icon: BookMarked },
+    { id: 'compliance', short: 'Compliance', label: 'HR Compliance', badge: 'SEPARATE AUDIT', grad: 'grad-cyan', icon: ShieldCheck },
   ]
 
-  const openModule = (id) => setActiveModule(id)
+  const openModule = (id) => {
+    setActiveModule(id === 'people' ? 'register' : id)
+  }
   const closePopup = () => { setActiveModule(null); setMaximized(false) }
   const openNewHire = () => { setActiveModule('onboarding'); setNewHireSignal(true) }
 
@@ -155,10 +117,10 @@ export function HrWorkspace({ auth, api, onLogout }) {
             <SceroMark size={28} />
             <div className="flex items-center gap-2">
               <span className="text-[1.2rem] font-bold tracking-tight text-[#1d1d1f]">
-                scero <span className="brand-word">HR</span>
+                scero <span className="brand-word">HR &amp; ATS</span>
               </span>
               <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#eef4ff] text-[#0064e0] border border-[#d4e4fb]">
-                8 Modules · HR-01 to HR-08
+                People &amp; Talent Operations
               </span>
             </div>
           </a>
@@ -173,13 +135,11 @@ export function HrWorkspace({ auth, api, onLogout }) {
             {isAuditor && <span className="status-pill pill-amber"><Eye size={11} /> READ-ONLY</span>}
             {m && (
               <button
-                onClick={() => openModule('compliance')}
-                className={`hidden md:flex items-center gap-2 bg-white/95 border border-[#e5e5ea] rounded-full px-3.5 py-1.5 text-xs font-semibold shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:border-[#0064e0] transition ${
-                  greenControls === 8 ? 'text-[#1a7f4b]' : 'text-[#b76e00]'
-                }`}
+                onClick={() => openModule('register')}
+                className="hidden md:flex items-center gap-2 bg-white/95 border border-[#e5e5ea] rounded-full px-3.5 py-1.5 text-xs font-semibold text-[#1d1d1f] shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:border-[#0064e0] transition"
               >
-                <span className={`w-2 h-2 rounded-full ${greenControls === 8 ? 'bg-[#1a7f4b]' : 'bg-[#e0902a]'}`} />
-                {greenControls}/8 HR Controls Green
+                <span className="w-2 h-2 rounded-full bg-[#1a7f4b]" />
+                {m.totalHeadcount} Active Staff
               </button>
             )}
             <a href="/?os=1" className="btn-outline !py-1.5 !px-3.5 !text-xs bg-white/90">
@@ -202,22 +162,22 @@ export function HrWorkspace({ auth, api, onLogout }) {
         </div>
       </header>
 
-      {/* Main Scero HR 8-Module Launchpad (Clean Tiles Only — Exact Scero OS Style) */}
-      <main className="relative z-10 flex-1 max-w-5xl w-full mx-auto px-5 pt-16 pb-20 flex flex-col justify-center">
-        <div className="text-center mb-12">
+      {/* Main HR & ATS Clean Tile Launchpad */}
+      <main className="relative z-10 flex-1 max-w-5xl w-full mx-auto px-5 pt-14 pb-20 flex flex-col justify-center">
+        <div className="text-center mb-11">
           <div className="flex justify-center mb-3"><SceroMark size={44} /></div>
           <h1 className="text-3xl font-semibold tracking-tight text-[#1d1d1f]">
-            scero <span className="brand-word">HR</span>
+            scero <span className="brand-word">HR &amp; ATS</span>
           </h1>
           <p className="text-[#86868b] mt-1.5 text-sm">
-            {auth?.org?.name || 'Organization'} · 8 modules · 8 HR controls (HR-01 to HR-08) · 1 shared Employee Register
+            {auth?.org?.name || 'Organization'} · Recruitment, S-Curve Onboarding &amp; Offboarding, People, Absences, Payroll, Policies &amp; Compliance
           </p>
         </div>
 
         {loading || !data ? (
-          <div className="text-center text-sm text-[#86868b] py-12">Loading Scero HR…</div>
+          <div className="text-center text-sm text-[#86868b] py-12">Loading Scero HR &amp; ATS…</div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-10 justify-items-center">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-x-6 gap-y-9 justify-items-center">
             {internalModules.map(mod => {
               const Icon = mod.icon
               return (
@@ -256,17 +216,17 @@ export function HrWorkspace({ auth, api, onLogout }) {
                 : 'w-full max-w-[1280px] h-[88vh] max-h-[880px] rounded-[28px]'
             }`}
           >
-            {/* Floating Popup Header Bar (Pill Switcher + Top-Right × Close Button) */}
+            {/* Floating Popup Header Bar */}
             <div className="shrink-0 px-5 py-3.5 md:px-7 md:py-4 border-b border-[#e5e5ea]/80 bg-white/80 backdrop-blur-md flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 shrink-0">
                 <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-[#e5e5ea] shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
                   <SceroMark size={20} />
-                  <span className="text-sm font-bold text-[#1d1d1f] tracking-tight">Scero HR</span>
+                  <span className="text-sm font-bold text-[#1d1d1f] tracking-tight">HR &amp; ATS</span>
                 </div>
               </div>
 
-              {/* Center Floating Pill Switcher across all 8 modules */}
-              <nav className="hidden lg:flex items-center gap-0.5 bg-white/95 border border-[#e5e5ea] rounded-full p-1 shadow-[0_2px_8px_-3px_rgba(15,23,42,0.07)] overflow-x-auto max-w-[70%] scero-scroll">
+              {/* Center Floating Pill Switcher */}
+              <nav className="hidden lg:flex items-center gap-0.5 bg-white/95 border border-[#e5e5ea] rounded-full p-1 shadow-[0_2px_8px_-3px_rgba(15,23,42,0.07)] overflow-x-auto max-w-[72%] scero-scroll">
                 {internalModules.map(mod => {
                   const isAct = activeModule === mod.id
                   return (
@@ -275,7 +235,7 @@ export function HrWorkspace({ auth, api, onLogout }) {
                       onClick={() => setActiveModule(mod.id)}
                       className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
                         isAct
-                          ? 'bg-[#0f2e5a] text-white shadow-sm'
+                          ? 'bg-[#1d1d1f] text-white shadow-sm'
                           : 'text-[#515154] hover:text-[#1d1d1f] hover:bg-[#f5f5f7]'
                       }`}
                     >
@@ -291,7 +251,7 @@ export function HrWorkspace({ auth, api, onLogout }) {
                 onChange={(e) => setActiveModule(e.target.value)}
               >
                 {internalModules.map(mod => (
-                  <option key={mod.id} value={mod.id}>{mod.num}. {mod.label}</option>
+                  <option key={mod.id} value={mod.id}>{mod.label}</option>
                 ))}
               </select>
 
@@ -314,15 +274,25 @@ export function HrWorkspace({ auth, api, onLogout }) {
               </div>
             </div>
 
-            {/* Popup Scrollable Body — All 8 Scero HR Modules */}
+            {/* Popup Scrollable Body */}
             <div className="flex-1 overflow-y-auto scero-scroll px-5 py-6 md:px-8 md:py-7" key={activeModule}>
-              {activeModule === 'register' && (
-                <HrEmployeeRegisterView
+              {activeModule === 'dashboard' && (
+                <HrDashboardView
+                  data={data}
+                  auth={auth}
+                  onNavigate={openModule}
+                  onDecideLeave={decideLeave}
+                  onApproveRoleChange={approveRoleChange}
+                  onQuickNewHire={openNewHire}
+                  isAuditor={isAuditor}
+                />
+              )}
+              {activeModule === 'hiring' && (
+                <HrHiringView
                   data={data}
                   api={api}
                   reload={load}
-                  onNewHire={openNewHire}
-                  onNavigate={openModule}
+                  onGoOnboarding={() => setActiveModule('onboarding')}
                   isAuditor={isAuditor}
                 />
               )}
@@ -339,11 +309,30 @@ export function HrWorkspace({ auth, api, onLogout }) {
               {activeModule === 'offboarding' && (
                 <HrOffboardingTunnelView data={data} api={api} reload={load} isAuditor={isAuditor} />
               )}
+              {activeModule === 'register' && (
+                <HrEmployeeRegisterView
+                  data={data}
+                  api={api}
+                  reload={load}
+                  onNewHire={openNewHire}
+                  onNavigate={openModule}
+                  isAuditor={isAuditor}
+                />
+              )}
+              {activeModule === 'orgchart' && (
+                <HrOrgChartView data={data} api={api} reload={load} isAuditor={isAuditor} />
+              )}
+              {activeModule === 'absences' && (
+                <HrAbsencesView data={data} api={api} reload={load} isAuditor={isAuditor} />
+              )}
               {activeModule === 'reviews' && (
                 <HrPerformanceReviewsView data={data} api={api} reload={load} isAuditor={isAuditor} />
               )}
-              {activeModule === 'orgchart' && (
-                <HrOrgChartTunnelView data={data} api={api} reload={load} isAuditor={isAuditor} />
+              {activeModule === 'payroll' && (
+                <HrPayrollView data={data} api={api} reload={load} isAuditor={isAuditor} />
+              )}
+              {activeModule === 'governance' && (
+                <HrGovernanceView data={data} api={api} reload={load} isAuditor={isAuditor} />
               )}
               {activeModule === 'policies' && (
                 <HrPolicyTunnelView data={data} api={api} reload={load} isAuditor={isAuditor} />
@@ -351,15 +340,12 @@ export function HrWorkspace({ auth, api, onLogout }) {
               {activeModule === 'compliance' && (
                 <HrComplianceDashboardView data={data} api={api} reload={load} isAuditor={isAuditor} />
               )}
-              {activeModule === 'payroll' && (
-                <HrPayrollView data={data} api={api} reload={load} isAuditor={isAuditor} />
-              )}
             </div>
           </div>
         </div>
       )}
 
-      <Copilot api={api} context={`Scero HR > ${activeMeta ? activeMeta.label : '8 Modules Launchpad'}`} />
+      <Copilot api={api} context={`Scero HR & ATS > ${activeMeta ? activeMeta.label : 'HR Suite Hub'}`} />
     </div>
   )
 }

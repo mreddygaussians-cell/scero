@@ -392,10 +392,31 @@ export function HrEmployeeRegisterView({ data, api, reload, onNewHire, onNavigat
 }
 
 /* ============================================================================
-   MODULE 3 · OFFBOARDING TUNNEL (Slide 6 — 7 Steps: Termination Request → Clean Exit)
+   MODULE 3 · OFFBOARDING PIPELINE (7-Stop S-Curve Metro Flowchart — Real-Time Exit Workflow)
    ============================================================================ */
+const OFFBOARD_NODE_POS = {
+  1: { x: 130, y: 110, label: ['Exit notice', '& initiation'] },
+  2: { x: 350, y: 110, label: ['Manager handover', '& KT plan'] },
+  3: { x: 570, y: 110, label: ['IT & access', 'revocation (24h)'] },
+  4: { x: 790, y: 110, label: ['Laptop & asset', 'return'] },
+  5: { x: 720, y: 275, label: ['Exit interview', '& NDA sign-off'] },
+  6: { x: 460, y: 275, label: ['Final payroll', '& FnF settlement'] },
+  7: { x: 200, y: 275, label: ['Relieving letter', '& clean exit'] },
+}
+
+const OFFBOARD_STAGES = [
+  { stop: 1, title: 'Exit notice & initiation', owner: 'HR & Manager', line: '#e11d74', sla: 'Day 1', actions: ['Log resignation or separation notice with last working day', 'Notify reporting manager & payroll coordinator', 'Open active offboarding checklist'] },
+  { stop: 2, title: 'Manager handover & KT plan', owner: 'Manager', line: '#e11d74', sla: 'Week 1', actions: ['Assign ownership for active projects, docs & repositories', 'Complete peer knowledge transfer sessions', 'Confirm manager handover sign-off'] },
+  { stop: 3, title: 'IT & access revocation (24h)', owner: 'IT / SecOps', line: '#7c3aed', sla: 'Last Day (≤24h)', actions: ['Disable corporate email, SSO & MFA sessions', 'Revoke GitHub, AWS, VPN & SaaS app tokens', 'Transfer shared drive ownership to manager'] },
+  { stop: 4, title: 'Laptop & asset return', owner: 'IT / Admin', line: '#7c3aed', sla: 'Last Day', actions: ['Collect company laptop, charger & security keys', 'Deactivate office access badge & parking pass', 'Update hardware status in Asset Register'] },
+  { stop: 5, title: 'Exit interview & NDA sign-off', owner: 'HR', line: '#1a7f4b', sla: 'Last Week', actions: ['Conduct structured exit feedback interview', 'Re-confirm post-employment NDA & confidentiality obligations', 'Archive exit notes securely'] },
+  { stop: 6, title: 'Final payroll & FnF settlement', owner: 'Finance & Payroll', line: '#1a7f4b', sla: '≤15 Days', actions: ['Compute prorated final salary & accrued leave encashment', 'Reconcile expense claims & reimbursements', 'Approve full-and-final payout'] },
+  { stop: 7, title: 'Relieving letter & clean exit', owner: 'HR', line: '#1a7f4b', sla: 'Complete', actions: ['Issue official Relieving & Experience Letter', 'Update Employee Register status to Exited', 'Archive complete exit packet'] },
+]
+
 export function HrOffboardingTunnelView({ data, api, reload, isAuditor }) {
-  const [selectedStep, setSelectedStep] = useState(null)
+  const [selectedStop, setSelectedStop] = useState(1)
+  const [filterStop, setFilterStop] = useState(null)
   const [showModal, setShowModal] = useState(false)
   const [busy, setBusy] = useState(false)
   const [offForm, setOffForm] = useState({
@@ -409,7 +430,8 @@ export function HrOffboardingTunnelView({ data, api, reload, isAuditor }) {
   const list = data.offboardings || []
   const stepCounts = {}
   list.filter(o => o.status !== 'Compliant').forEach(o => { stepCounts[o.stage] = (stepCounts[o.stage] || 0) + 1 })
-  const visible = selectedStep ? list.filter(o => o.stage === selectedStep) : list
+  const visible = filterStop ? list.filter(o => o.stage === filterStop) : list
+  const activeStage = OFFBOARD_STAGES.find(s => s.stop === selectedStop) || OFFBOARD_STAGES[0]
 
   const createOffboarding = async () => {
     const emp = data.employees.find(e => e.id === offForm.empId)
@@ -428,7 +450,7 @@ export function HrOffboardingTunnelView({ data, api, reload, isAuditor }) {
           handoverPlan: offForm.handoverPlan,
         }),
       })
-      toast.warning(`7-step Offboarding Tunnel started for ${emp.name}`)
+      toast.warning(`Offboarding workflow started for ${emp.name}`)
       setShowModal(false)
       await reload()
     } catch (e) { toast.error(e.message) } finally { setBusy(false) }
@@ -439,7 +461,7 @@ export function HrOffboardingTunnelView({ data, api, reload, isAuditor }) {
     try {
       const next = Math.min(7, Number(off.stage || 1) + 1)
       await api(`/hr/offboarding/${off.id}`, { method: 'PUT', body: JSON.stringify({ stage: next }) })
-      toast.success(next >= 7 ? `7/7 Clean Exit sealed for ${off.empName} (HR-08 evidenced)` : `${off.empName} moved to Step ${next}/7: ${OFFBOARDING_TUNNEL_STEPS[next - 1]?.title}`)
+      toast.success(next >= 7 ? `Offboarding completed for ${off.empName} · Relieving letter issued` : `${off.empName} moved to Step ${next}: ${OFFBOARD_STAGES[next - 1]?.title}`)
       await reload()
     } catch (e) { toast.error(e.message) } finally { setBusy(false) }
   }
@@ -448,27 +470,99 @@ export function HrOffboardingTunnelView({ data, api, reload, isAuditor }) {
     <div className="space-y-5">
       <Header
         icon={UserMinus}
-        title="Offboarding Tunnel"
-        sub="From Termination Request to a clean exit — 7 fixed checkpoints proving HR-01 (confidentiality reminder) and HR-08 (access revoked by last day & record closed)."
-        right={!isAuditor && <button onClick={() => setShowModal(true)} className="btn-blue !py-2 !px-4 !text-xs"><Plus size={14} /> Termination Request</button>}
+        title="Offboarding Pipeline"
+        sub="Real-time employee separation workflow — track handovers, 24h IT access revocation, asset return, exit interview, FnF settlement & relieving letters."
+        right={!isAuditor && <button onClick={() => setShowModal(true)} className="btn-blue !py-2 !px-4 !text-xs"><Plus size={14} /> Start Offboarding</button>}
       />
 
-      <HrWorkflowTunnel
-        steps={OFFBOARDING_TUNNEL_STEPS}
-        activeStep={selectedStep}
-        stepCounts={stepCounts}
-        onSelectStep={(s) => setSelectedStep(prev => (prev === s ? null : s))}
-        completionTitle="OFFBOARDING COMPLETE"
-        completionRatio="7 / 7"
-        completionDesc="Assets back, access off, settlement done."
-        completionBadge="Clean exit"
-      />
+      {/* Real-Time S-Shaped Metro Line Offboarding Flowchart */}
+      <div className="bg-white rounded-2xl border border-[#e5e5ea] p-5 space-y-4 shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center gap-4 flex-wrap text-xs">
+            <span className="font-bold text-[#1d1d1f]">7-Stop S-Curve Offboarding Flow</span>
+            <span className="inline-flex items-center gap-1.5 text-[#515154]"><span className="w-2.5 h-2.5 rounded-full bg-[#e11d74]" /> Exit &amp; Handover</span>
+            <span className="inline-flex items-center gap-1.5 text-[#515154]"><span className="w-2.5 h-2.5 rounded-full bg-[#7c3aed]" /> IT &amp; Assets</span>
+            <span className="inline-flex items-center gap-1.5 text-[#515154]"><span className="w-2.5 h-2.5 rounded-full bg-[#1a7f4b]" /> Settlement &amp; Exit</span>
+          </div>
+          {filterStop && (
+            <button onClick={() => setFilterStop(null)} className="text-xs font-semibold text-[#0064e0] hover:underline">
+              Showing Stop {filterStop} only · Clear filter
+            </button>
+          )}
+        </div>
 
+        <div className="w-full overflow-x-auto scero-scroll">
+          <svg viewBox="0 0 960 355" className="w-full min-w-[680px] h-auto select-none">
+            {/* Top row track: 1 -> 2 (pink), 2 -> 4 (purple) */}
+            <path d="M 130 110 L 350 110" stroke="#e11d74" strokeWidth="7" strokeLinecap="round" fill="none" />
+            <path d="M 350 110 L 790 110" stroke="#7c3aed" strokeWidth="7" strokeLinecap="round" fill="none" />
+            {/* S-Curve right turn from Stop 4 (790,110) down and around to Stop 5 (720,275) */}
+            <path d="M 790 110 C 905 110, 905 275, 720 275" stroke="#7c3aed" strokeWidth="7" strokeLinecap="round" fill="none" />
+            {/* Bottom row track right-to-left: 5 -> 7 (green) */}
+            <path d="M 720 275 L 200 275" stroke="#1a7f4b" strokeWidth="7" strokeLinecap="round" fill="none" />
+
+            {/* Direction arrows */}
+            <polygon points="246,110 236,104 236,116" fill="#e11d74" />
+            <polygon points="466,110 456,104 456,116" fill="#7c3aed" />
+            <polygon points="686,110 676,104 676,116" fill="#7c3aed" />
+            <polygon points="584,275 594,269 594,281" fill="#1a7f4b" />
+            <polygon points="324,275 334,269 334,281" fill="#1a7f4b" />
+
+            {/* Stop nodes 1..7 */}
+            {OFFBOARD_STAGES.map(st => {
+              const pos = OFFBOARD_NODE_POS[st.stop]
+              const count = stepCounts[st.stop] || 0
+              const isSel = selectedStop === st.stop
+              return (
+                <g
+                  key={st.stop}
+                  transform={`translate(${pos.x}, ${pos.y})`}
+                  className="cursor-pointer"
+                  onClick={() => { setSelectedStop(st.stop); setFilterStop(prev => (prev === st.stop ? null : st.stop)) }}
+                >
+                  {isSel && <circle r="27" fill={st.line} opacity="0.14" />}
+                  <circle r="20" fill={isSel ? st.line : '#ffffff'} stroke={st.line} strokeWidth="4" />
+                  <text textAnchor="middle" dy="5" fontSize="13" fontWeight="700" fill={isSel ? '#ffffff' : '#1d1d1f'}>{st.stop}</text>
+                  {count > 0 && (
+                    <g transform="translate(17, -17)">
+                      <circle r="10" fill="#c0392b" />
+                      <text textAnchor="middle" dy="3.5" fontSize="10" fontWeight="700" fill="#ffffff">{count}</text>
+                    </g>
+                  )}
+                  <text y="36" textAnchor="middle" fontSize="11.5" fontWeight={isSel ? '700' : '600'} fill="#1d1d1f">
+                    {pos.label.map((line, i) => <tspan key={i} x="0" dy={i === 0 ? 0 : 14}>{line}</tspan>)}
+                  </text>
+                </g>
+              )
+            })}
+          </svg>
+        </div>
+
+        {/* Selected Stop Action Details */}
+        <div className="p-4 rounded-xl bg-[#f7f9fc] border border-[#e5e5ea] flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-xs font-bold px-2.5 py-0.5 rounded-full text-white" style={{ background: activeStage.line }}>Stop {activeStage.stop} of 7</span>
+              <span className="text-sm font-bold text-[#1d1d1f]">{activeStage.title}</span>
+              <span className="chip">Owner: {activeStage.owner}</span>
+              <span className="chip">SLA: {activeStage.sla}</span>
+            </div>
+            <ul className="text-xs text-[#515154] flex flex-wrap gap-x-5 gap-y-1 list-disc pl-4">
+              {activeStage.actions.map((a, i) => <li key={i}>{a}</li>)}
+            </ul>
+          </div>
+          <div className="text-xs font-semibold text-[#6e6e73] shrink-0">
+            {stepCounts[activeStage.stop] || 0} active at Stop {activeStage.stop}
+          </div>
+        </div>
+      </div>
+
+      {/* Active Offboardings Board */}
       <div className="space-y-3.5">
         {!visible.length ? (
-          <Empty text="No offboarding records at this checkpoint." />
+          <Empty text={filterStop ? `No departing employees currently at Stop ${filterStop}.` : 'No active offboardings. Click "Start Offboarding" when an employee gives notice.'} />
         ) : visible.map(o => {
-          const curStep = OFFBOARDING_TUNNEL_STEPS[Math.min(6, Math.max(0, (o.stage || 1) - 1))]
+          const curStep = OFFBOARD_STAGES[Math.min(6, Math.max(0, (o.stage || 1) - 1))]
           return (
             <div key={o.id} className="bg-white rounded-2xl border border-[#e5e5ea] p-5 space-y-4">
               <div className="flex items-start justify-between gap-3 flex-wrap">
@@ -476,26 +570,26 @@ export function HrOffboardingTunnelView({ data, api, reload, isAuditor }) {
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-mono text-xs font-bold text-[#0064e0]">{o.id}</span>
                     <span className="font-bold text-sm text-[#1d1d1f]">{o.empName}</span>
-                    <Pill status={o.status === 'Compliant' ? 'Clean Exit' : `Step ${o.stage}/7 · ${curStep?.title}`} />
+                    <Pill status={o.status === 'Compliant' ? 'Clean Exit' : `Stop ${o.stage}/7 · ${curStep?.title}`} />
                     {o.relievingLetterRef && <span className="chip font-mono">{o.relievingLetterRef}</span>}
                   </div>
                   <div className="text-xs text-[#6e6e73] mt-1">
-                    {o.department} · Exit Type: {o.trigger} · Last Working Day: <strong className="text-[#1d1d1f]">{o.exitDate}</strong> · Access Revocation: <strong>{o.revocationStatus}</strong>
+                    {o.department} · Exit Type: {o.trigger} · Last Working Day: <strong className="text-[#1d1d1f]">{o.exitDate}</strong> · IT Access: <strong>{o.revocationStatus}</strong>
                   </div>
                 </div>
                 {!isAuditor && o.stage < 7 && (
                   <button disabled={busy} onClick={() => advance(o)} className="btn-blue !py-1.5 !px-3.5 !text-xs">
-                    Complete Step {o.stage} → Step {o.stage + 1} <ArrowRight size={12} />
+                    Complete Stop {o.stage} → Stop {o.stage + 1} <ArrowRight size={12} />
                   </button>
                 )}
               </div>
               <div className="grid grid-cols-7 gap-1.5">
-                {OFFBOARDING_TUNNEL_STEPS.map(st => {
+                {OFFBOARD_STAGES.map(st => {
                   const done = st.stop <= (o.stage || 1)
                   return (
                     <div key={st.stop} className="text-center">
                       <div className={`h-2 rounded-full mb-1 ${done ? 'bg-[#1a7f4b]' : 'bg-[#ececed]'}`} />
-                      <div className={`text-[10px] leading-tight ${done ? 'text-[#1d1d1f] font-semibold' : 'text-[#86868b]'}`}>{st.stop}. {st.title}</div>
+                      <div className={`text-[10px] leading-tight ${done ? 'text-[#1d1d1f] font-semibold' : 'text-[#86868b]'}`}>{st.stop}. {st.title.split(' ')[0]}</div>
                     </div>
                   )
                 })}
@@ -507,12 +601,12 @@ export function HrOffboardingTunnelView({ data, api, reload, isAuditor }) {
 
       {showModal && (
         <Modal
-          title="New Termination Request · Step 1 of 7"
+          title="Start Employee Offboarding · Stop 1 of 7"
           onClose={() => setShowModal(false)}
           footer={
             <>
               <button onClick={() => setShowModal(false)} className="btn-outline !py-2 !text-sm">Cancel</button>
-              <button disabled={busy} onClick={createOffboarding} className="btn-blue !py-2 !text-sm">Start Offboarding Tunnel</button>
+              <button disabled={busy} onClick={createOffboarding} className="btn-blue !py-2 !text-sm">Start Offboarding</button>
             </>
           }
         >

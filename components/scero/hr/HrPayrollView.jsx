@@ -119,31 +119,15 @@ export function HrPayrollView({ data, api, reload, isAuditor }) {
     <>
       <Header
         icon={DollarSign}
-        title="Payroll Tunnel"
-        sub="From monthly register inputs to paid salaries and statutory filings — 7 guided checkpoints (Last priority module)."
+        title="Payroll & Compensation"
+        sub="Monthly salary calculation, allowances, performance bonuses, tax deductions, downloadable payslips & disbursement runs."
         right={
           !isAuditor && (
-            <div className="flex items-center gap-2 flex-wrap">
-              {latestRun && (latestRun.tunnelStep || 7) < 7 && (
-                <button disabled={busy} onClick={() => advancePayrollStep(latestRun)} className="btn-outline !py-2 !px-3.5 !text-xs bg-white">
-                  Advance Step {latestRun.tunnelStep}/7 <ArrowRight size={12} />
-                </button>
-              )}
-              <button disabled={busy} onClick={runPayroll} className="btn-blue !py-2 !px-4 !text-xs">
-                <Play size={13} /> {alreadyRan ? `Start New ${curPeriod} Run` : `Run ${curPeriod} Payroll`}
-              </button>
-            </div>
+            <button disabled={busy} onClick={runPayroll} className="btn-blue !py-2 !px-4 !text-xs">
+              <Play size={13} /> {alreadyRan ? `Process New ${curPeriod} Run` : `Run ${curPeriod} Payroll`}
+            </button>
           )
         }
-      />
-
-      <HrWorkflowTunnel
-        steps={PAYROLL_TUNNEL_STEPS}
-        completedUpTo={latestRun?.tunnelStep || 7}
-        completionTitle="PAYROLL CLOSED"
-        completionRatio={`${latestRun?.tunnelStep || 7} / 7`}
-        completionDesc="Everyone paid correctly and every filing on record."
-        completionBadge="Month closed"
       />
 
       <Metrics items={[

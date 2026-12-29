@@ -8,9 +8,8 @@ import {
   FileText, Upload, ExternalLink, Copy, Send, Eye, Download, Building2, X, FolderOpen, Server, Wifi,
 } from 'lucide-react'
 import { Pill, Modal, Field, Empty } from '@/components/scero/ui'
-import { HR_DEPARTMENTS, ONBOARDING_LINES, ONBOARDING_TUNNEL_STEPS, REQUIRED_ONBOARDING_DOCS, DEFAULT_BGV_CONFIG } from '@/lib/scero/hrCatalog'
+import { HR_DEPARTMENTS, ONBOARDING_LINES, REQUIRED_ONBOARDING_DOCS, DEFAULT_BGV_CONFIG } from '@/lib/scero/hrCatalog'
 import { deliverEmailViaSmtp, verifySmtpConnection } from '@/lib/scero/hrStaticApi'
-import { HrWorkflowTunnel } from './HrWorkflowTunnel'
 
 /* Exact SVG coordinates matching the attached PDF's 12-stop S-curve Metro Line Onboarding Pipeline */
 const NODE_POS = {
@@ -56,7 +55,7 @@ export function HrOnboardingView({ data, api, reload, isAuditor, openNewHireSign
 
   const hrCfg = data.hrSettings || DEFAULT_BGV_CONFIG
   const [settingsForm, setSettingsForm] = useState({
-    senderEmail: hrCfg.senderEmail || 'support@scero.com',
+    senderEmail: hrCfg.senderEmail || 'support@scero.in',
     senderName: hrCfg.senderName || 'Scero Support',
     bgvPartnerName: hrCfg.bgvPartnerName || DEFAULT_BGV_CONFIG.bgvPartnerName,
     bgvPartnerEmail: hrCfg.bgvPartnerEmail || DEFAULT_BGV_CONFIG.bgvPartnerEmail,
@@ -139,7 +138,7 @@ export function HrOnboardingView({ data, api, reload, isAuditor, openNewHireSign
   }
 
   const [form, setForm] = useState({
-    name: '', personalEmail: '', mobile: '', title: '', department: 'Engineering',
+    name: '', personalEmail: '', title: '', department: 'Engineering',
     managerId: data.employees[0]?.id || 'EMP-001', location: 'Bengaluru, IN',
     startDate: '', salary: 125000, cvRef: '', jdRef: '',
     cvFile: null, jdFile: null, additionalFiles: [],
@@ -255,9 +254,9 @@ export function HrOnboardingView({ data, api, reload, isAuditor, openNewHireSign
     setBusy(true)
     try {
       const hire = await api('/hr/onboarding', { method: 'POST', body: JSON.stringify(form) })
-      toast.success(`Created ${hire.id}`, { description: `Advance Stop 1 → Stop 2 to auto-email ${hire.personalEmail} from ${hrCfg.senderEmail || 'support@scero.com'}` })
+      toast.success(`Created ${hire.id}`, { description: `Advance Stop 1 → Stop 2 to auto-email ${hire.personalEmail} from ${hrCfg.senderEmail || 'support@scero.in'}` })
       setShowNewHire(false)
-      setForm({ name: '', personalEmail: '', mobile: '', title: '', department: 'Engineering', managerId: data.employees[0]?.id || 'EMP-001', location: 'Bengaluru, IN', startDate: '', salary: 125000, cvRef: '', jdRef: '', cvFile: null, jdFile: null, additionalFiles: [] })
+      setForm({ name: '', personalEmail: '', title: '', department: 'Engineering', managerId: data.employees[0]?.id || 'EMP-001', location: 'Bengaluru, IN', startDate: '', salary: 125000, cvRef: '', jdRef: '', cvFile: null, jdFile: null, additionalFiles: [] })
       setSubTab('board')
       await reload()
     } catch (e) { toast.error(e.message) } finally { setBusy(false) }
@@ -300,7 +299,7 @@ export function HrOnboardingView({ data, api, reload, isAuditor, openNewHireSign
       toast.warning(`Returned ${hire.name} to Stop 2`, {
         description: smtpRes?.ok
           ? `Live SMTP fix-and-resubmit email sent to ${hire.personalEmail}`
-          : `Fix-and-resubmit email logged from ${upd.autoEmail?.from || 'support@scero.com'} to ${hire.personalEmail}.`,
+          : `Fix-and-resubmit email logged from ${upd.autoEmail?.from || 'support@scero.in'} to ${hire.personalEmail}.`,
       })
       await reload()
     } catch (e) { toast.error(e.message) } finally { setBusy(false) }
@@ -325,7 +324,7 @@ export function HrOnboardingView({ data, api, reload, isAuditor, openNewHireSign
       toast.success(smtpRes?.ok ? 'Document upload email sent via SMTP' : 'Document upload email logged', {
         description: smtpRes?.ok
           ? `Delivered via ${settingsForm.smtpHost} → ${hire.personalEmail}`
-          : `From ${res.autoEmail?.from || 'support@scero.com'} → ${hire.personalEmail}${smtpRes?.error ? ` (${smtpRes.error})` : ''}`,
+          : `From ${res.autoEmail?.from || 'support@scero.in'} → ${hire.personalEmail}${smtpRes?.error ? ` (${smtpRes.error})` : ''}`,
       })
       await reload()
     } catch (e) { toast.error(e.message) } finally { setBusy(false) }
@@ -339,7 +338,7 @@ export function HrOnboardingView({ data, api, reload, isAuditor, openNewHireSign
       toast.success(smtpRes?.ok ? 'Third-Party BGV email sent via SMTP' : 'Third-Party BGV email logged', {
         description: smtpRes?.ok
           ? `Delivered via ${settingsForm.smtpHost} → ${res.autoEmail?.to}`
-          : `From ${res.autoEmail?.from || 'support@scero.com'} → ${res.autoEmail?.to}${smtpRes?.error ? ` (${smtpRes.error})` : ''}`,
+          : `From ${res.autoEmail?.from || 'support@scero.in'} → ${res.autoEmail?.to}${smtpRes?.error ? ` (${smtpRes.error})` : ''}`,
       })
       await reload()
     } catch (e) { toast.error(e.message) } finally { setBusy(false) }
@@ -426,36 +425,36 @@ export function HrOnboardingView({ data, api, reload, isAuditor, openNewHireSign
 
   return (
     <div>
-      {/* Top Bar matching PDF Slide 5 (7-Step Onboarding Tunnel) */}
+      {/* Top Bar matching PDF exactly */}
       <div className="flex items-start justify-between gap-4 flex-wrap mb-5">
         <div>
           <div className="text-xs text-[#86868b] font-medium mb-1">
-            Scero HR <span className="mx-1.5">/</span> <span className="text-[#1d1d1f] font-semibold">Onboarding Tunnel</span>
+            HR Suite <span className="mx-1.5">/</span> <span className="text-[#1d1d1f] font-semibold">Onboarding Pipeline</span>
           </div>
-          <h2 className="text-[1.6rem] font-bold text-[#1d1d1f] tracking-tight leading-tight">Onboarding · New Hire Request</h2>
+          <h2 className="text-[1.6rem] font-bold text-[#1d1d1f] tracking-tight leading-tight">Onboarding Pipeline</h2>
           <p className="text-sm text-[#6e6e73] mt-1 max-w-2xl leading-relaxed">
-            From new hire request to a complete employee — 7 guided checkpoints proving <strong>HR-01</strong> through <strong>HR-06</strong> with automated <strong className="text-[#1d1d1f]">{hrCfg.senderEmail || 'support@scero.com'}</strong> emails for Document Upload (Step 2) and BGV Vendor dispatch (Step 3→4).
+            Twelve stages from new hire request to a confirmed clean hire. Automated emails fire from <strong className="text-[#1d1d1f]">{hrCfg.senderEmail || 'support@scero.in'}</strong> for candidate document uploads (Stop 2) and third-party background checks (Stop 4).
           </p>
         </div>
         {!isAuditor && (
           <div className="flex items-center gap-2.5 flex-wrap">
             <button onClick={() => setSubTab('design')} className="btn-outline !py-2 !px-4 !text-xs !rounded-xl">
-              <SlidersHorizontal size={13} /> SMTP &amp; BGV Settings
+              <SlidersHorizontal size={13} /> BGV & Templates
             </button>
             <button onClick={() => setShowNewHire(true)} className="btn-blue !py-2 !px-4 !text-xs !rounded-xl">
-              <Plus size={14} /> New Hire Request
+              <Plus size={14} /> New hire request
             </button>
           </div>
         )}
       </div>
 
-      {/* Sub-tabs: 7-Step Tunnel | Pipeline board | Automated Emails | SMTP & BGV Settings */}
+      {/* Sub-tabs: Pipeline map | Workflow design | Pipeline board | Emails & Outbox */}
       <div className="inline-flex bg-[#ececed] p-1 rounded-xl gap-1 mb-5 flex-wrap">
         {[
-          ['map', '7-Step Onboarding Tunnel'],
-          ['board', `Active Hires (${activeHires.length})`],
+          ['map', 'Pipeline map'],
+          ['design', 'Workflow design'],
+          ['board', `Pipeline board (${activeHires.length})`],
           ['emails', `Automated Emails (${onboardingEmails.length})`],
-          ['design', 'SMTP & BGV Settings'],
         ].map(([k, l]) => (
           <button
             key={k}
@@ -469,41 +468,144 @@ export function HrOnboardingView({ data, api, reload, isAuditor, openNewHireSign
         ))}
       </div>
 
-      {/* ===================== SUBTAB 1: 7-STEP ONBOARDING TUNNEL (EXACT SLIDE 5) ===================== */}
+      {/* ===================== SUBTAB 1: PIPELINE MAP (EXACT PDF METRO FLOW) ===================== */}
       {subTab === 'map' && activeStage && (
         <div className="space-y-5">
-          <HrWorkflowTunnel
-            steps={stages.length === 7 ? stages : ONBOARDING_TUNNEL_STEPS}
-            activeStep={selectedStop}
-            stepCounts={Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map(n => [n, countAtStop(n)]))}
-            onSelectStep={(s) => setSelectedStop(s)}
-            completionTitle="EMPLOYEE COMPLETE"
-            completionRatio="7 / 7"
-            completionDesc="All checkpoints passed, evidence logged for the controls."
-            completionBadge="Successful hire"
-          />
+          {/* Legend Strip */}
+          <div className="flex items-center gap-4 flex-wrap text-xs text-[#515154]">
+            {Object.values(ONBOARDING_LINES).map(l => (
+              <span key={l.id} className="inline-flex items-center gap-1.5 font-medium">
+                <span className="w-4 h-1 rounded-full inline-block" style={{ background: l.color }} />
+                {l.label}
+              </span>
+            ))}
+            <span className="inline-flex items-center gap-1.5 font-medium">
+              <span className="w-3 h-3 rounded-full border-[2.5px] border-[#1d1d1f] bg-white inline-block" />
+              Change of owner
+            </span>
+            <span className="inline-flex items-center gap-1.5 font-medium">
+              <span className="w-5 border-t-2 border-dashed border-[#86868b] inline-block" />
+              Branch when the answer is No
+            </span>
+            <span className="text-[#86868b] ml-auto hidden xl:inline">Select a station to see its details.</span>
+          </div>
 
-          {/* Active Checkpoint Inspector Card */}
+          {/* Interactive SVG Metro Map Card */}
+          <div className="card-plain bg-white rounded-2xl p-4 md:p-6 overflow-x-auto scero-scroll">
+            <svg viewBox="0 0 1050 530" className="w-full min-w-[780px] h-auto select-none">
+              <defs>
+                <pattern id="metroDots" width="22" height="22" patternUnits="userSpaceOnUse">
+                  <circle cx="2" cy="2" r="0.9" fill="#e5e5ea" />
+                </pattern>
+              </defs>
+              <rect x="0" y="0" width="1050" height="530" rx="14" fill="url(#metroDots)" opacity="0.55" />
+
+              {/* BRANCH 1: Stop 3 -> Stop 2 dashed return loop */}
+              <path d="M 405 103 C 380 42, 280 42, 255 103" fill="none" stroke="#9ca3af" strokeWidth="2.4" strokeDasharray="6 5" />
+              <polygon points="255,103 249,92 262,94" fill="#9ca3af" />
+              <text x="330" y="45" textAnchor="middle" fontSize="11.5" fill="#6e6e73" fontWeight="500">No: fix and resubmit</text>
+
+              {/* BRANCH 2: Stop 5 -> Request closed */}
+              <line x1="695" y1="100" x2="695" y2="52" stroke="#dc2626" strokeWidth="2.4" strokeDasharray="6 5" />
+              <rect x="684" y="46" width="22" height="6" rx="3" fill="#dc2626" />
+              <text x="714" y="53" fontSize="12" fill="#dc2626" fontWeight="700">Request closed</text>
+              <text x="705" y="84" fontSize="11.5" fill="#dc2626" fontWeight="600">No</text>
+
+              {/* BRANCH 3: Stop 7 -> Request closed */}
+              <line x1="900" y1="278" x2="964" y2="278" stroke="#dc2626" strokeWidth="2.4" strokeDasharray="6 5" />
+              <rect x="964" y="267" width="6" height="22" rx="3" fill="#dc2626" />
+              <text x="928" y="269" textAnchor="middle" fontSize="11.5" fill="#dc2626" fontWeight="600">No</text>
+              <text x="970" y="305" textAnchor="middle" fontSize="12" fill="#dc2626" fontWeight="700">Request closed</text>
+
+              {/* LINE 1: Screening line */}
+              <path d="M 110 120 L 695 120" fill="none" stroke="#0064e0" strokeWidth="8.5" strokeLinecap="round" />
+              <text x="112" y="92" fontSize="12" fill="#0064e0" fontWeight="700">Screening line</text>
+
+              {/* LINE 2: Offer line */}
+              <path d="M 695 120 L 826 120 Q 880 120 880 174 L 880 278" fill="none" stroke="#e11d74" strokeWidth="8.5" strokeLinecap="round" strokeLinejoin="round" />
+              <text x="902" y="232" fontSize="12" fill="#e11d74" fontWeight="700">Offer line</text>
+
+              {/* LINE 3: Access line */}
+              <path d="M 880 278 L 880 296 Q 880 342 834 342 L 460 342" fill="none" stroke="#7c3aed" strokeWidth="8.5" strokeLinecap="round" strokeLinejoin="round" />
+              <text x="530" y="314" fontSize="12" fill="#7c3aed" fontWeight="700">Access line</text>
+
+              {/* LINE 4: Joining line */}
+              <path d="M 460 342 L 218 342 Q 165 342 165 395 L 165 418 Q 165 472 218 472 L 370 472" fill="none" stroke="#1a7f4b" strokeWidth="8.5" strokeLinecap="round" strokeLinejoin="round" />
+              <text x="184" y="452" fontSize="12" fill="#1a7f4b" fontWeight="700">Joining line</text>
+
+              {/* STATIONS 1..12 */}
+              {stages.map(st => {
+                const pos = NODE_POS[st.stop]
+                if (!pos) return null
+                const lineColor = ONBOARDING_LINES[st.line]?.color || '#0064e0'
+                const isSelected = selectedStop === st.stop
+                const hiresHere = countAtStop(st.stop)
+                const radius = isSelected ? 19 : st.changeOfOwner ? 17 : 15
+
+                return (
+                  <g key={st.stop} onClick={() => setSelectedStop(st.stop)} className="cursor-pointer">
+                    {isSelected && <circle cx={pos.x} cy={pos.y} r="25" fill={lineColor} opacity="0.18" />}
+                    <circle
+                      cx={pos.x}
+                      cy={pos.y}
+                      r={radius}
+                      fill={isSelected ? lineColor : '#ffffff'}
+                      stroke={st.changeOfOwner && !isSelected ? '#1d1d1f' : lineColor}
+                      strokeWidth={st.changeOfOwner ? 3.5 : 3}
+                    />
+                    <text x={pos.x} y={pos.y + 4.5} textAnchor="middle" fontSize="12.5" fontWeight="700" fill={isSelected ? '#ffffff' : '#1d1d1f'}>
+                      {st.stop}
+                    </text>
+
+                    {hiresHere > 0 && (
+                      <g>
+                        <circle cx={pos.x + 16} cy={pos.y - 15} r="9" fill="#ee6b1f" stroke="#ffffff" strokeWidth="2" />
+                        <text x={pos.x + 16} y={pos.y - 11.5} textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#ffffff">{hiresHere}</text>
+                      </g>
+                    )}
+
+                    {pos.labelPos === 'bottom' && pos.label.map((lineText, idx) => (
+                      <text key={idx} x={pos.x} y={pos.y + 34 + idx * 15} textAnchor="middle" fontSize="12" fontWeight={isSelected ? '700' : '600'} fill={isSelected ? lineColor : '#1d1d1f'}>
+                        {lineText}
+                      </text>
+                    ))}
+                    {pos.labelPos === 'left' && pos.label.map((lineText, idx) => (
+                      <text key={idx} x={pos.x - 26} y={pos.y + 4 + idx * 15} textAnchor="end" fontSize="12" fontWeight={isSelected ? '700' : '600'} fill={isSelected ? lineColor : '#1d1d1f'}>
+                        {lineText}
+                      </text>
+                    ))}
+                    {pos.labelPos === 'right' && pos.label.map((lineText, idx) => (
+                      <text key={idx} x={pos.x + 26} y={pos.y + 4 + idx * 15} textAnchor="start" fontSize="12" fontWeight={isSelected ? '700' : '600'} fill={isSelected ? lineColor : '#1d1d1f'}>
+                        {lineText}
+                      </text>
+                    ))}
+                  </g>
+                )
+              })}
+            </svg>
+          </div>
+
+          {/* Active Station Inspector Card */}
           <div className="card-plain bg-white rounded-2xl p-6">
             <div className="flex items-start justify-between gap-4 flex-wrap mb-4">
               <div className="flex items-center gap-3.5">
-                <div className="w-10 h-10 rounded-xl bg-[#0f2e5a] flex items-center justify-center text-white font-bold text-sm shrink-0 shadow-sm">
+                <div className="w-10 h-10 rounded-full flex items-center justify-center text-white font-bold text-sm shrink-0 shadow-sm" style={{ background: activeLine.color }}>
                   {activeStage.stop}
                 </div>
                 <div>
-                  <div className="text-xs text-[#6e6e73] font-medium">Onboarding Tunnel · Step {activeStage.stop} of 7</div>
+                  <div className="text-xs text-[#6e6e73] font-medium">{activeLine.label} · stop {activeStage.stop} of 12</div>
                   <h3 className="text-lg font-bold text-[#1d1d1f] leading-tight">{activeStage.title}</h3>
                 </div>
               </div>
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="status-pill pill-blue">{activeStage.owner}</span>
-                {activeStage.sla && <span className="chip">{activeStage.sla}</span>}
-                {activeStage.tag && <span className="chip">{activeStage.tag}</span>}
+                <span className="chip">{activeStage.sla}</span>
+                {activeStage.changeOfOwner && <span className="status-pill pill-amber">Owner Hand-off</span>}
               </div>
             </div>
 
             <div className="text-sm text-[#424245] mb-4">
-              <strong className="text-[#1d1d1f]">Checkpoint Goal:</strong> {activeStage.desc || activeStage.startsWhen}
+              <strong className="text-[#1d1d1f]">Starts when:</strong> {activeStage.startsWhen}
             </div>
 
             {/* 3-Column Details Panel */}
@@ -552,10 +654,10 @@ export function HrOnboardingView({ data, api, reload, isAuditor, openNewHireSign
                   <Mail size={16} className="text-[#0064e0] shrink-0 mt-0.5" />
                   <div>
                     <div className="font-bold text-[#0064e0]">
-                      Automated Candidate Document Email ({hrCfg.senderEmail || 'support@scero.com'})
+                      Automated Candidate Document Email ({hrCfg.senderEmail || 'support@scero.in'})
                     </div>
                     <p className="text-[#424245] mt-0.5">
-                      Reaching Stop 2 automatically emails the candidate from <strong>{hrCfg.senderEmail || 'support@scero.com'}</strong> with a secure 7-day upload link. Uploaded documents appear live in the HR Portal Document Vault.
+                      Reaching Stop 2 automatically emails the candidate from <strong>{hrCfg.senderEmail || 'support@scero.in'}</strong> with a secure 7-day upload link. Uploaded documents appear live in the HR Portal Document Vault.
                     </p>
                   </div>
                 </div>
@@ -579,7 +681,7 @@ export function HrOnboardingView({ data, api, reload, isAuditor, openNewHireSign
                       Third-Party BGV Partner Dispatch ({hrCfg.bgvPartnerName})
                     </div>
                     <p className="text-[#424245] mt-0.5">
-                      Completing Stop 3 automatically emails <strong>{hrCfg.bgvPartnerEmail}</strong> from <strong>{hrCfg.senderEmail || 'support@scero.com'}</strong> with the candidate&apos;s verified SHA-256 document packet and BGV Partner Portal link.
+                      Completing Stop 3 automatically emails <strong>{hrCfg.bgvPartnerEmail}</strong> from <strong>{hrCfg.senderEmail || 'support@scero.in'}</strong> with the candidate&apos;s verified SHA-256 document packet and BGV Partner Portal link.
                     </p>
                   </div>
                 </div>
@@ -626,14 +728,14 @@ export function HrOnboardingView({ data, api, reload, isAuditor, openNewHireSign
               </div>
             )}
 
-            {/* Previous / Next Step Controls */}
+            {/* Previous / Next Stop Controls */}
             <div className="mt-5 pt-4 border-t border-[#f0f0f2] flex items-center justify-between">
               <button disabled={selectedStop <= 1} onClick={() => setSelectedStop(s => Math.max(1, s - 1))} className="btn-outline !py-2 !px-4 !text-xs !rounded-xl disabled:opacity-40">
-                <ChevronLeft size={14} /> Previous step
+                <ChevronLeft size={14} /> Previous stop
               </button>
-              <span className="text-xs text-[#86868b]">Step {selectedStop} of 7</span>
-              <button disabled={selectedStop >= 7} onClick={() => setSelectedStop(s => Math.min(7, s + 1))} className="btn-blue !py-2 !px-4 !text-xs !rounded-xl disabled:opacity-40">
-                Next step <ChevronRight size={14} />
+              <span className="text-xs text-[#86868b]">Stop {selectedStop} of 12</span>
+              <button disabled={selectedStop >= 12} onClick={() => setSelectedStop(s => Math.min(12, s + 1))} className="btn-blue !py-2 !px-4 !text-xs !rounded-xl disabled:opacity-40">
+                Next stop <ChevronRight size={14} />
               </button>
             </div>
           </div>
@@ -727,7 +829,7 @@ export function HrOnboardingView({ data, api, reload, isAuditor, openNewHireSign
                 </select>
               </Field>
               <Field label="SMTP Username / Mailbox">
-                <input className="field" placeholder="support@scero.com" value={settingsForm.smtpUser} onChange={e => setSettingsForm({ ...settingsForm, smtpUser: e.target.value })} disabled={isAuditor} />
+                <input className="field" placeholder="support@scero.in" value={settingsForm.smtpUser} onChange={e => setSettingsForm({ ...settingsForm, smtpUser: e.target.value })} disabled={isAuditor} />
               </Field>
               <Field label="SMTP Password / App Password">
                 <input type="password" className="field" placeholder="••••••••••••" value={settingsForm.smtpPass} onChange={e => setSettingsForm({ ...settingsForm, smtpPass: e.target.value })} disabled={isAuditor} />
@@ -765,10 +867,10 @@ export function HrOnboardingView({ data, api, reload, isAuditor, openNewHireSign
             )}
           </div>
 
-          {/* 7 Stage Templates */}
+          {/* 12 Stage Templates */}
           <div className="space-y-3">
             {stages.map(st => {
-              const ln = ONBOARDING_LINES[st.line] || { color: '#0064e0', light: '#eef4ff', label: 'Tunnel Step' }
+              const ln = ONBOARDING_LINES[st.line]
               return (
                 <div key={st.id} className="card-plain bg-white rounded-2xl p-4 flex items-start justify-between gap-4 flex-wrap">
                   <div className="flex items-start gap-3.5 min-w-0 flex-1">
@@ -778,10 +880,11 @@ export function HrOnboardingView({ data, api, reload, isAuditor, openNewHireSign
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-semibold text-sm text-[#1d1d1f]">{st.title}</span>
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: ln.light, color: ln.color }}>{ln.label}</span>
                         <span className="chip">{st.owner}</span>
-                        {st.sla && <span className="chip">SLA: {st.sla}</span>}
+                        <span className="chip">SLA: {st.sla}</span>
                       </div>
-                      <div className="text-xs text-[#6e6e73] mt-1">{st.desc || st.startsWhen}</div>
+                      <div className="text-xs text-[#6e6e73] mt-1">{st.startsWhen}</div>
                       <div className="flex flex-wrap gap-1 mt-2">
                         {(st.controls || []).map(c => <span key={c} className="fw-badge fw-soc">{c}</span>)}
                       </div>
@@ -814,7 +917,7 @@ export function HrOnboardingView({ data, api, reload, isAuditor, openNewHireSign
           ) : (
             data.onboarding.map(h => {
               const st = stages.find(s => s.stop === h.currentStop) || stages[0]
-              const ln = ONBOARDING_LINES[st?.line] || { color: '#0064e0', light: '#eef4ff' }
+              const ln = ONBOARDING_LINES[st?.line || 'screening']
               const docs = h.documents || []
               const hireEmails = onboardingEmails.filter(e => e.hireId === h.id)
               return (
@@ -823,9 +926,9 @@ export function HrOnboardingView({ data, api, reload, isAuditor, openNewHireSign
                     <div>
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-mono text-xs text-[#0064e0] font-bold">{h.id}</span>
-                        <Pill status={h.status === 'Clean Hire' ? '7/7 Successful Hire' : h.status} />
+                        <Pill status={h.status} />
                         <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full" style={{ background: ln.light, color: ln.color }}>
-                          Step {Math.min(7, h.currentStop)}/7 · {st?.title}
+                          Stop {h.currentStop}/12 · {st?.title}
                         </span>
                         <span className="chip">{docs.length}/{REQUIRED_ONBOARDING_DOCS.length} docs uploaded</span>
                         {h.bgvReport?.status && h.bgvReport.status !== 'Not Sent' && (
@@ -848,7 +951,7 @@ export function HrOnboardingView({ data, api, reload, isAuditor, openNewHireSign
                       {!isAuditor && h.status === 'In Progress' && (
                         <>
                           {h.currentStop === 2 && (
-                            <button disabled={busy} onClick={() => sendDocEmail(h)} className="btn-outline !py-1.5 !px-3 !text-xs" title="Send automated document request email from support@scero.com">
+                            <button disabled={busy} onClick={() => sendDocEmail(h)} className="btn-outline !py-1.5 !px-3 !text-xs" title="Send automated document request email from support@scero.in">
                               <Mail size={13} className="text-[#0064e0]" /> Email Candidate
                             </button>
                           )}
@@ -869,13 +972,13 @@ export function HrOnboardingView({ data, api, reload, isAuditor, openNewHireSign
                           )}
                           <button disabled={busy} onClick={() => advanceHire(h)} className="btn-blue !py-1.5 !px-3.5 !text-xs">
                             <CheckCircle2 size={13} />
-                            {h.currentStop >= 7
-                              ? 'Complete 7/7 Successful Hire'
+                            {h.currentStop >= 12
+                              ? 'Seal Clean Hire'
                               : h.currentStop === 1
-                                ? 'Advance to Step 2 & Email Docs →'
+                                ? 'Advance to Stop 2 & Email Docs →'
                                 : h.currentStop === 3
-                                  ? 'Approve Docs & Email BGV Vendor →'
-                                  : `Complete Step ${h.currentStop} →`}
+                                  ? 'Approve Docs & Email BGV Team →'
+                                  : `Complete Stop ${h.currentStop} →`}
                           </button>
                         </>
                       )}
@@ -887,7 +990,7 @@ export function HrOnboardingView({ data, api, reload, isAuditor, openNewHireSign
                     <div className="flex items-center gap-2 flex-wrap text-xs">
                       <span className="font-semibold text-[#1d1d1f]">Uploaded Documents:</span>
                       {docs.length === 0 ? (
-                        <span className="text-[#86868b]">Awaiting candidate upload via support@scero.com link</span>
+                        <span className="text-[#86868b]">Awaiting candidate upload via support@scero.in link</span>
                       ) : (
                         docs.map(d => (
                           <button
@@ -917,21 +1020,21 @@ export function HrOnboardingView({ data, api, reload, isAuditor, openNewHireSign
                     </div>
                   </div>
 
-                  {/* 7-Step Tunnel Mini Progress Bar */}
-                  <div className="mt-4 flex items-center gap-1.5 overflow-x-auto pb-1">
+                  {/* 12-Stop Mini Metro Progress Bar */}
+                  <div className="mt-4 flex items-center gap-1 overflow-x-auto pb-1">
                     {stages.map(s => {
                       const done = h.completedStops?.includes(s.stop) || h.status === 'Clean Hire'
                       const current = h.currentStop === s.stop && h.status === 'In Progress'
-                      const c = done ? '#1a7f4b' : current ? '#0064e0' : '#ececed'
+                      const c = ONBOARDING_LINES[s.line].color
                       return (
                         <button
                           key={s.stop}
                           onClick={() => { setSelectedStop(s.stop); setSubTab('map') }}
-                          title={`Step ${s.stop}: ${s.title}`}
-                          className="flex-1 min-w-[54px] flex flex-col items-center gap-1 group"
+                          title={`Stop ${s.stop}: ${s.title}`}
+                          className="flex-1 min-w-[34px] flex flex-col items-center gap-1 group"
                         >
-                          <div className="w-full h-2 rounded-full transition-all" style={{ background: c }} />
-                          <span className={`text-[10px] font-semibold truncate max-w-full ${current ? 'text-[#0064e0]' : 'text-[#86868b]'}`}>{s.stop}. {s.title.split(' ')[0]}</span>
+                          <div className="w-full h-2 rounded-full transition-all" style={{ background: done ? c : current ? c : '#ececed', opacity: done ? 1 : current ? 0.55 : 1 }} />
+                          <span className={`text-[10px] font-semibold ${current ? 'text-[#1d1d1f]' : 'text-[#86868b]'}`}>{s.stop}</span>
                         </button>
                       )
                     })}
@@ -955,12 +1058,12 @@ export function HrOnboardingView({ data, api, reload, isAuditor, openNewHireSign
         </div>
       )}
 
-      {/* ===================== SUBTAB 4: AUTOMATED EMAILS OUTBOX (support@scero.com) ===================== */}
+      {/* ===================== SUBTAB 4: AUTOMATED EMAILS OUTBOX (support@scero.in) ===================== */}
       {subTab === 'emails' && (
         <div className="space-y-3">
           <div className="card-plain bg-white rounded-2xl p-4 flex items-center justify-between gap-3 flex-wrap">
             <div className="text-xs text-[#515154]">
-              Automated onboarding emails sent from <strong className="text-[#0064e0]">{hrCfg.senderEmail || 'support@scero.com'}</strong> · SMTP Server:{' '}
+              Automated onboarding emails sent from <strong className="text-[#0064e0]">{hrCfg.senderEmail || 'support@scero.in'}</strong> · SMTP Server:{' '}
               <strong className={hrCfg.smtpEnabled && hrCfg.smtpHost ? 'text-[#1a7f4b]' : 'text-[#b76e00]'}>
                 {hrCfg.smtpEnabled && hrCfg.smtpHost ? `${hrCfg.smtpHost}:${hrCfg.smtpPort} (Active)` : 'Standby (configure in Workflow design)'}
               </strong>
@@ -1029,7 +1132,7 @@ export function HrOnboardingView({ data, api, reload, isAuditor, openNewHireSign
               <div className="p-4 rounded-2xl bg-[#eef4ff] border border-[#c6dcf7] space-y-2.5">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="text-xs font-bold text-[#0064e0] flex items-center gap-1.5">
-                    <Mail size={14} /> Stop 2 · Candidate Document Upload Link (from {hrCfg.senderEmail || 'support@scero.com'})
+                    <Mail size={14} /> Stop 2 · Candidate Document Upload Link (from {hrCfg.senderEmail || 'support@scero.in'})
                   </div>
                   <span className="text-[11px] text-[#515154]">Expires {inspectHire.linkExpiresAt}</span>
                 </div>
@@ -1045,7 +1148,7 @@ export function HrOnboardingView({ data, api, reload, isAuditor, openNewHireSign
                   </button>
                   {!isAuditor && (
                     <button disabled={busy} onClick={() => sendDocEmail(inspectHire)} className="btn-outline !py-1.5 !px-3 !text-xs bg-white">
-                      <Send size={12} className="text-[#0064e0]" /> Send Email from support@scero.com
+                      <Send size={12} className="text-[#0064e0]" /> Send Email from support@scero.in
                     </button>
                   )}
                 </div>
@@ -1235,7 +1338,7 @@ export function HrOnboardingView({ data, api, reload, isAuditor, openNewHireSign
                 <div className="space-y-2">
                   {onboardingEmails.filter(e => e.hireId === inspectHire.id).length === 0 ? (
                     <div className="text-xs text-[#86868b] p-3 rounded-xl bg-[#f7f8fa]">
-                      No automated emails sent yet for this candidate. Advance to Stop 2 or click &ldquo;Send Email from support@scero.com&rdquo; above.
+                      No automated emails sent yet for this candidate. Advance to Stop 2 or click &ldquo;Send Email from support@scero.in&rdquo; above.
                     </div>
                   ) : (
                     onboardingEmails.filter(e => e.hireId === inspectHire.id).map(em => (
@@ -1320,23 +1423,22 @@ export function HrOnboardingView({ data, api, reload, isAuditor, openNewHireSign
         </Modal>
       )}
 
-      {/* MODAL: NEW HIRE REQUEST (Step 1 of 7) */}
+      {/* MODAL: NEW HIRE REQUEST */}
       {showNewHire && (
         <Modal
           wide
-          title="New Hire Request · Step 1 of 7"
+          title="New Hire Request · Stop 1 of 12"
           onClose={() => setShowNewHire(false)}
           footer={
             <>
               <button onClick={() => setShowNewHire(false)} className="btn-outline !py-2 !text-sm">Cancel</button>
-              <button disabled={busy} onClick={createNewHire} className="btn-blue !py-2 !text-sm"><Plus size={14} /> Submit New Hire Request</button>
+              <button disabled={busy} onClick={createNewHire} className="btn-blue !py-2 !text-sm"><Plus size={14} /> Create Reference</button>
             </>
           }
         >
           <div className="grid sm:grid-cols-2 gap-3">
             <Field label="Candidate Full Name*"><input className="field" placeholder="e.g. Aarav Deshpande" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></Field>
-            <Field label="Personal Email* (Receives support@scero.com link)"><input className="field" type="email" placeholder="candidate@email.com" value={form.personalEmail} onChange={e => setForm({ ...form, personalEmail: e.target.value })} /></Field>
-            <Field label="Mobile Number"><input className="field" placeholder="+91 98450 22011" value={form.mobile} onChange={e => setForm({ ...form, mobile: e.target.value })} /></Field>
+            <Field label="Personal Email* (Receives support@scero.in link)"><input className="field" type="email" placeholder="candidate@email.com" value={form.personalEmail} onChange={e => setForm({ ...form, personalEmail: e.target.value })} /></Field>
             <Field label="Job Title*"><input className="field" placeholder="e.g. Senior Backend Engineer" value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} /></Field>
             <Field label="Department"><select className="field" value={form.department} onChange={e => setForm({ ...form, department: e.target.value })}>{HR_DEPARTMENTS.map(d => <option key={d}>{d}</option>)}</select></Field>
             <Field label="Reporting Manager">
@@ -1344,9 +1446,9 @@ export function HrOnboardingView({ data, api, reload, isAuditor, openNewHireSign
                 {data.employees.map(e => <option key={e.id} value={e.id}>{e.name} ({e.role})</option>)}
               </select>
             </Field>
-            <Field label="Hire Date"><input type="date" className="field" value={form.startDate} onChange={e => setForm({ ...form, startDate: e.target.value })} /></Field>
+            <Field label="Target Start Date"><input type="date" className="field" value={form.startDate} onChange={e => setForm({ ...form, startDate: e.target.value })} /></Field>
             <Field label="Work Location"><input className="field" value={form.location} onChange={e => setForm({ ...form, location: e.target.value })} /></Field>
-            <Field label="Annual Base Compensation (USD)" className="sm:col-span-2"><input type="number" className="field" value={form.salary} onChange={e => setForm({ ...form, salary: Number(e.target.value) })} /></Field>
+            <Field label="Annual Base Compensation (USD)"><input type="number" className="field" value={form.salary} onChange={e => setForm({ ...form, salary: Number(e.target.value) })} /></Field>
             {/* Upload Candidate CV as PDF */}
             <Field label="Upload Candidate CV / Resume (PDF)">
               <div className="space-y-2">
