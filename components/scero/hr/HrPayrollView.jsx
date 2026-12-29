@@ -7,9 +7,11 @@ import {
 } from 'recharts'
 import {
   DollarSign, CreditCard, Play, CheckCircle2, FileText, Pencil, Download,
-  Receipt, Users, ShieldCheck,
+  Receipt, Users, ShieldCheck, ArrowRight,
 } from 'lucide-react'
 import { Header, Metrics, Pill, Modal, Field } from '@/components/scero/ui'
+import { PAYROLL_TUNNEL_STEPS } from '@/lib/scero/hrCatalog'
+import { HrWorkflowTunnel } from './HrWorkflowTunnel'
 
 const fmtMoney = (n) => `$${Math.round(Number(n || 0)).toLocaleString()}`
 
@@ -102,19 +104,46 @@ export function HrPayrollView({ data, api, reload, isAuditor }) {
     toast.success('Payslip downloaded')
   }
 
+  const advancePayrollStep = async (run) => {
+    setBusy(true)
+    try {
+      const upd = await api(`/hr/payroll/${run.id}/advance`, { method: 'POST', body: JSON.stringify({}) })
+      toast.success(upd.tunnelStep >= 7 ? `7/7 Payroll Closed for ${run.period} (Statutory filings archived)` : `${run.period} moved to Step ${upd.tunnelStep}/7: ${PAYROLL_TUNNEL_STEPS[upd.tunnelStep - 1]?.title}`)
+      await reload()
+    } catch (e) { toast.error(e.message) } finally { setBusy(false) }
+  }
+
+  const latestRun = data.payrollRuns?.[0] || null
+
   return (
     <>
       <Header
         icon={DollarSign}
-        title="Payroll & Compensation"
-        sub="Monthly payroll cycle processing, statutory tax withholdings, department compensation analytics and employee payslips."
+        title="Payroll Tunnel"
+        sub="From monthly register inputs to paid salaries and statutory filings — 7 guided checkpoints (Last priority module)."
         right={
           !isAuditor && (
-            <button disabled={busy} onClick={runPayroll} className="btn-blue !py-2 !px-4 !text-xs">
-              <Play size={13} /> {alreadyRan ? `Re-run ${curPeriod} Cycle` : `Run ${curPeriod} Payroll`}
-            </button>
+            <div className="flex items-center gap-2 flex-wrap">
+              {latestRun && (latestRun.tunnelStep || 7) < 7 && (
+                <button disabled={busy} onClick={() => advancePayrollStep(latestRun)} className="btn-outline !py-2 !px-3.5 !text-xs bg-white">
+                  Advance Step {latestRun.tunnelStep}/7 <ArrowRight size={12} />
+                </button>
+              )}
+              <button disabled={busy} onClick={runPayroll} className="btn-blue !py-2 !px-4 !text-xs">
+                <Play size={13} /> {alreadyRan ? `Start New ${curPeriod} Run` : `Run ${curPeriod} Payroll`}
+              </button>
+            </div>
           )
         }
+      />
+
+      <HrWorkflowTunnel
+        steps={PAYROLL_TUNNEL_STEPS}
+        completedUpTo={latestRun?.tunnelStep || 7}
+        completionTitle="PAYROLL CLOSED"
+        completionRatio={`${latestRun?.tunnelStep || 7} / 7`}
+        completionDesc="Everyone paid correctly and every filing on record."
+        completionBadge="Month closed"
       />
 
       <Metrics items={[
