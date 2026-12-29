@@ -9,7 +9,7 @@ import {
 } from 'lucide-react'
 import { Pill, Modal, Field, Empty } from '@/components/scero/ui'
 import { HR_DEPARTMENTS, ONBOARDING_LINES, REQUIRED_ONBOARDING_DOCS, DEFAULT_BGV_CONFIG } from '@/lib/scero/hrCatalog'
-import { deliverEmailViaSmtp, verifySmtpConnection } from '@/lib/scero/hrStaticApi'
+import { deliverEmailViaSmtp, resolveSmtpRelayBase, verifySmtpConnection } from '@/lib/scero/hrStaticApi'
 
 /* Exact SVG coordinates matching the attached PDF's 12-stop S-curve Metro Line Onboarding Pipeline */
 const NODE_POS = {
@@ -63,13 +63,13 @@ export function HrOnboardingView({ data, api, reload, isAuditor, openNewHireSign
     bgvSlaDays: hrCfg.bgvSlaDays || 5,
     autoEmailStop2: hrCfg.autoEmailStop2 !== false,
     autoEmailStop4: hrCfg.autoEmailStop4 !== false,
-    smtpEnabled: !!hrCfg.smtpEnabled,
-    smtpHost: hrCfg.smtpHost || '',
+    smtpEnabled: hrCfg.smtpEnabled !== false,
+    smtpHost: hrCfg.smtpHost || 'smtp.gmail.com',
     smtpPort: hrCfg.smtpPort || 587,
     smtpSecure: !!hrCfg.smtpSecure,
-    smtpUser: hrCfg.smtpUser || '',
+    smtpUser: hrCfg.smtpUser || 'support@scero.in',
     smtpPass: hrCfg.smtpPass || '',
-    smtpRelayUrl: hrCfg.smtpRelayUrl || 'http://localhost:3001',
+    smtpRelayUrl: resolveSmtpRelayBase(hrCfg),
   })
   const [smtpTesting, setSmtpTesting] = useState(false)
   const [smtpResult, setSmtpResult] = useState(null)
